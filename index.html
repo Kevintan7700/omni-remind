@@ -3020,6 +3020,10 @@
 
     let reminderCheckInFlight = false;
 
+function escapeTgMarkdown(value) {
+      return String(value ?? "").replace(/([_*`\[])/g, "\\$1");
+    }
+
     async function checkDueReminders() {
       if (reminderCheckInFlight) return;
       const { token, chatId } = getTgConfig();
@@ -3046,17 +3050,24 @@
           const sentKey = `${note.id}__${todayStr}__${noteTime}`;
           if (sentMap[sentKey]) continue;
 
-          const lines = [
-            "⏰ *Pengingat Catatan CHRONOS*",
-            `📌 *${note.title}*`,
-            `📅 Tanggal: *${isoToDmySpace(note.date)}* (${formatReadableDate(note.date)})`,
-            `◷ Jam: *${noteTime}*`,
-            `🏷️ Kategori: *${note.category || "Lainnya"}*`
-          ];
+          const categoryUpper = escapeTgMarkdown(String(note.category || "Lainnya").toUpperCase());
+          const timeText = escapeTgMarkdown(noteTime || "-");
+          const dateText = escapeTgMarkdown(isoToDmySpace(note.date));
+          const titleText = escapeTgMarkdown((note.title || "").trim());
+          const contentTrimmed = (note.content || "").trim();
+          const titleTrimmed = (note.title || "").trim();
 
-          if (note.content && note.content.trim()) {
-            lines.push("", `📝 ${note.content.trim()}`);
-          }
+          const noteDetail =
+            contentTrimmed && contentTrimmed !== titleTrimmed
+              ? `${titleText} — ${escapeTgMarkdown(contentTrimmed)}`
+              : titleText;
+
+          const lines = [
+            `🔔 *{${categoryUpper}}*`,
+            `*JAM* : \`${timeText}\``,
+            `*TANGGAL* : \`${dateText}\``,
+            `*CATATAN* : \`${noteDetail}\``
+          ];
 
           try {
             await sendTelegramMessage(token, chatId, lines.join("\n"));
@@ -3082,7 +3093,7 @@
         reminderCheckInFlight = false;
       }
     }
-
+    
     function openTgModal() {
       const cfg = getTgConfig();
       dom.tgTokenInput.value = cfg.token;
