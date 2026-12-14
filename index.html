@@ -1516,7 +1516,7 @@
           <div class="avatar">C</div>
           <div>
             <strong>Ruang Catatan</strong>
-            <small id="syncBadgeSubtext">Mode Kalender Harian</small>
+            <small id="syncBadgeSubtext">Auto-reminder jam aktif</small>
           </div>
           <span id="syncModeTag" class="profile-tag">CLOUD</span>
         </div>
@@ -1965,6 +1965,7 @@
     const STORAGE_KEY = "chronos_kalender_catatan_v1";
     const TG_TOKEN_KEY = "chronos_tg_bot_token";
     const TG_CHAT_KEY = "chronos_tg_chat_id";
+    const TG_SENT_REMINDERS_KEY = "chronos_tg_sent_reminders_v1";
     const CATEGORIES = ["Kerjaan", "Pribadi", "Penting", "Belajar", "Lainnya"];
 
     const MONTHS_ID = [
@@ -2001,6 +2002,22 @@
     function getTodayKey() {
       const now = new Date();
       return formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getCurrentHhMm() {
+      const now = new Date();
+      return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    }
+
+    function normalizeTimeHhMm(rawTime) {
+      const match = /^(\d{1,2}):(\d{2})/.exec(String(rawTime || "").trim());
+      if (!match) return "";
+      const hh = Number(match[1]);
+      const mm = Number(match[2]);
+      if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+        return "";
+      }
+      return `${pad2(hh)}:${pad2(mm)}`;
     }
 
     function parseDateKey(dateKey) {
@@ -2140,14 +2157,14 @@
     /* =====================================================================
        STATE APLIKASI & REFERENSI DOM
        ===================================================================== */
-    const todayKey = getTodayKey();
-    const todayObj = parseDateKey(todayKey);
+    const initialTodayKey = getTodayKey();
+    const initialTodayObj = parseDateKey(initialTodayKey);
 
     const state = {
       activeView: "calendar",
-      viewYear: todayObj.getFullYear(),
-      viewMonth: todayObj.getMonth(),
-      selectedDate: todayKey,
+      viewYear: initialTodayObj.getFullYear(),
+      viewMonth: initialTodayObj.getMonth(),
+      selectedDate: initialTodayKey,
       searchQuery: "",
       categoryFilter: "all",
       inlineFormCollapsed: false,
@@ -2300,6 +2317,7 @@
     }
 
     function renderStatsAndStorageInfo() {
+      const currentToday = getTodayKey();
       const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
       const monthNotes = state.notes.filter((n) => String(n.date || "").startsWith(monthPrefix));
       const activeDaysSet = new Set(monthNotes.map((n) => n.date));
@@ -2311,24 +2329,32 @@
       dom.statSelectedDayCount.textContent = String(selectedDayNotes.length);
       dom.navTotalNotes.textContent = String(state.notes.length);
 
+      const { token, chatId } = getTgConfig();
+      const tgReady = Boolean(token && chatId);
+
       if (cloudEnabled) {
         dom.storageModeTitle.textContent = "Firestore Cloud + Lokal";
         dom.syncModeTag.textContent = "CLOUD";
-        dom.syncBadgeSubtext.textContent = state.syncing ? "Menyinkronkan..." : "Firestore terhubung";
+        dom.syncBadgeSubtext.textContent = state.syncing
+          ? "Menyinkronkan..."
+          : tgReady
+            ? "Auto-reminder TG aktif"
+            : "Isi TG Config utk alarm";
         dom.storageLiveDot.classList.add("cloud");
         dom.storageStatusText.textContent = `${state.notes.length} catatan (Cloud + Cache)`;
-        dom.footerStorageMeta.textContent = `${state.notes.length} catatan tersinkron ke Firestore`;
+        dom.footerStorageMeta.textContent = `${state.notes.length} catatan tersinkron · Hari ini: ${currentToday}`;
       } else {
         dom.storageModeTitle.textContent = "Penyimpanan Lokal";
         dom.syncModeTag.textContent = "LOKAL";
-        dom.syncBadgeSubtext.textContent = "Mode Kalender Harian";
+        dom.syncBadgeSubtext.textContent = tgReady ? "Auto-reminder TG aktif" : "Mode Kalender Harian";
         dom.storageLiveDot.classList.remove("cloud");
         dom.storageStatusText.textContent = `${state.notes.length} catatan di localStorage`;
-        dom.footerStorageMeta.textContent = `${state.notes.length} catatan tersimpan lokal (isi FIREBASE_CONFIG untuk cloud)`;
+        dom.footerStorageMeta.textContent = `${state.notes.length} catatan tersimpan lokal`;
       }
     }
 
     function renderCalendarGrid() {
+      const currentToday = getTodayKey();
       const year = state.viewYear;
       const month = state.viewMonth;
       const monthPrefix = `${year}-${pad2(month + 1)}-`;
@@ -2382,7 +2408,7 @@
         const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
         const dayNotes = grouped.get(dateKey) || [];
         const hasNotes = dayNotes.length > 0;
-        const isToday = dateKey === todayKey;
+        const isToday = dateKey === currentToday;
         const isSelected = dateKey === state.selectedDate;
 
         const cellBtn = document.createElement("button");
@@ -2493,8 +2519,9 @@
     }
 
     function renderSelectedDateInspector() {
+      const currentToday = getTodayKey();
       const dateKey = state.selectedDate;
-      const isToday = dateKey === todayKey;
+      const isToday = dateKey === currentToday;
 
       dom.selectedDateHeading.textContent = formatReadableDate(dateKey);
       dom.selectedDateMeta.textContent = isToday
@@ -2637,6 +2664,7 @@
       } finally {
         state.syncing = false;
         renderAll();
+        checkDueReminders();
       }
     }
 
@@ -2749,7 +2777,7 @@
     }
 
     function openCreateModal(presetDateKey) {
-      const targetIso = presetDateKey || state.selectedDate || todayKey;
+      const targetIso = presetDateKey || state.selectedDate || getTodayKey();
       dom.modalEditingId.value = "";
       dom.modalFormTitle.textContent = "Tambah Catatan Baru";
       dom.submitModalNoteBtn.textContent = "Simpan Catatan";
@@ -2787,7 +2815,7 @@
     }
 
     dom.modalOpenPickerBtn?.addEventListener("click", () => {
-      const currentIso = dmySpaceToIso(dom.modalDateDisplayInput.value) || state.selectedDate || todayKey;
+      const currentIso = dmySpaceToIso(dom.modalDateDisplayInput.value) || state.selectedDate || getTodayKey();
       dom.modalDatePicker.value = currentIso;
       if (typeof dom.modalDatePicker.showPicker === "function") {
         dom.modalDatePicker.showPicker();
@@ -2810,6 +2838,9 @@
         state.notes.push(noteObj);
       }
 
+      // Reset riwayat terkirim bila jam/tanggal diubah agar alarm tetap jalan di waktu baru
+      clearReminderSentForNote(noteObj.id);
+
       saveLocalNotes(state.notes);
       renderAll();
 
@@ -2824,6 +2855,8 @@
       } else {
         showToast(isUpdate ? "Catatan diperbarui." : `Catatan disimpan pada ${formatReadableDate(noteObj.date)}.`);
       }
+
+      await checkDueReminders();
     }
 
     dom.inlineNoteForm.addEventListener("submit", async (e) => {
@@ -2836,7 +2869,7 @@
       }
 
       const category = dom.inlineCategorySelect.value || "Lainnya";
-      const time = dom.inlineTimeInput.value || "";
+      const time = normalizeTimeHhMm(dom.inlineTimeInput.value);
       const content = dom.inlineContentTextarea.value.trim();
       const editingId = dom.inlineEditingId.value;
 
@@ -2888,7 +2921,7 @@
       }
 
       const categoryVal = dom.modalCategorySelect.value || "Lainnya";
-      const timeVal = dom.modalTimeInput.value || "";
+      const timeVal = normalizeTimeHhMm(dom.modalTimeInput.value);
       const contentVal = dom.modalContentTextarea.value.trim();
       const editingId = dom.modalEditingId.value;
 
@@ -2928,13 +2961,126 @@
     });
 
     /* =====================================================================
-       KONFIGURASI & TES KIRIM TELEGRAM BOT
+       KONFIGURASI, TES KIRIM & PENGINGAT OTOMATIS JAM TELEGRAM BOT
        ===================================================================== */
     function getTgConfig() {
       return {
         token: (localStorage.getItem(TG_TOKEN_KEY) || "").trim(),
         chatId: (localStorage.getItem(TG_CHAT_KEY) || "").trim()
       };
+    }
+
+    function loadSentReminders() {
+      try {
+        const raw = localStorage.getItem(TG_SENT_REMINDERS_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_err) {
+        return {};
+      }
+    }
+
+    function saveSentReminders(mapObj) {
+      try {
+        localStorage.setItem(TG_SENT_REMINDERS_KEY, JSON.stringify(mapObj));
+      } catch (err) {
+        console.error("Gagal menyimpan status pengingat TG:", err);
+      }
+    }
+
+    function clearReminderSentForNote(noteId) {
+      const sentMap = loadSentReminders();
+      let changed = false;
+      Object.keys(sentMap).forEach((key) => {
+        if (key.startsWith(`${noteId}__`)) {
+          delete sentMap[key];
+          changed = true;
+        }
+      });
+      if (changed) saveSentReminders(sentMap);
+    }
+
+    async function sendTelegramMessage(token, chatId, text) {
+      const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          parse_mode: "Markdown"
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.description || "Gagal mengirim pesan ke Telegram.");
+      }
+      return data;
+    }
+
+    let reminderCheckInFlight = false;
+
+    async function checkDueReminders() {
+      if (reminderCheckInFlight) return;
+      const { token, chatId } = getTgConfig();
+      if (!token || !chatId) return;
+
+      const todayStr = getTodayKey();
+      const nowHhMm = getCurrentHhMm();
+
+      const dueNotes = state.notes.filter((note) => {
+        if (!note || note.date !== todayStr) return false;
+        const noteTime = normalizeTimeHhMm(note.time);
+        return Boolean(noteTime) && noteTime <= nowHhMm;
+      });
+
+      if (dueNotes.length === 0) return;
+
+      reminderCheckInFlight = true;
+      try {
+        const sentMap = loadSentReminders();
+        let updatedMap = false;
+
+        for (const note of dueNotes) {
+          const noteTime = normalizeTimeHhMm(note.time);
+          const sentKey = `${note.id}__${todayStr}__${noteTime}`;
+          if (sentMap[sentKey]) continue;
+
+          const lines = [
+            "⏰ *Pengingat Catatan CHRONOS*",
+            `📌 *${note.title}*`,
+            `📅 Tanggal: *${isoToDmySpace(note.date)}* (${formatReadableDate(note.date)})`,
+            `◷ Jam: *${noteTime}*`,
+            `🏷️ Kategori: *${note.category || "Lainnya"}*`
+          ];
+
+          if (note.content && note.content.trim()) {
+            lines.push("", `📝 ${note.content.trim()}`);
+          }
+
+          try {
+            await sendTelegramMessage(token, chatId, lines.join("\n"));
+            sentMap[sentKey] = Date.now();
+            updatedMap = true;
+            showToast(`Pengingat TG terkirim: "${note.title}" (${noteTime})`);
+          } catch (err) {
+            console.error("Gagal mengirim pengingat otomatis Telegram:", err);
+          }
+        }
+
+        if (updatedMap) {
+          // Bersihkan entri lama (> 7 hari) agar localStorage tetap ringan
+          const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+          Object.keys(sentMap).forEach((k) => {
+            if (typeof sentMap[k] === "number" && sentMap[k] < cutoff) {
+              delete sentMap[k];
+            }
+          });
+          saveSentReminders(sentMap);
+        }
+      } finally {
+        reminderCheckInFlight = false;
+      }
     }
 
     function openTgModal() {
@@ -2957,12 +3103,14 @@
       if (e.target === dom.tgModalBackdrop) closeTgModal();
     });
 
-    dom.tgConfigForm?.addEventListener("submit", (e) => {
+    dom.tgConfigForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       localStorage.setItem(TG_TOKEN_KEY, dom.tgTokenInput.value.trim());
       localStorage.setItem(TG_CHAT_KEY, dom.tgChatIdInput.value.trim());
       closeTgModal();
+      renderStatsAndStorageInfo();
       showToast("Konfigurasi Telegram tersimpan di browser.");
+      await checkDueReminders();
     });
 
     dom.testTelegramBtn?.addEventListener("click", async () => {
@@ -2979,7 +3127,7 @@
 
       const lines = [
         "✅ *CHRONOS Test Notifikasi*",
-        `📅 Tanggal dipilih: *${activeDate}* (${formatReadableDate(activeDate)})`,
+        `📅 Tanggal dipilih: *${isoToDmySpace(activeDate)}* (${formatReadableDate(activeDate)})`,
         `📝 Jumlah catatan: *${dayCount}*`
       ];
 
@@ -2991,22 +3139,8 @@
         });
       }
 
-      const text = lines.join("\n");
-
       try {
-        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text,
-            parse_mode: "Markdown"
-          })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.description || "Gagal mengirim pesan ke Telegram.");
-        }
+        await sendTelegramMessage(token, chatId, lines.join("\n"));
         showToast("Pesan tes berhasil dikirim ke Telegram.");
       } catch (err) {
         showToast(`Error Telegram: ${err.message}`, "danger");
@@ -3080,7 +3214,7 @@
               date: item.date,
               title,
               category: CATEGORIES.includes(item.category) ? item.category : "Lainnya",
-              time: typeof item.time === "string" ? item.time : "",
+              time: normalizeTimeHhMm(item.time),
               content: typeof item.content === "string" ? item.content : "",
               createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now()
             };
@@ -3097,6 +3231,7 @@
           }
 
           showToast(`${importedNotes.length} catatan berhasil diimpor.`);
+          await checkDueReminders();
         } catch (err) {
           console.error("Gagal mengimpor JSON:", err);
           showToast("File JSON tidak valid atau rusak.", "danger");
@@ -3197,11 +3332,15 @@
     });
 
     /* =====================================================================
-       INISIALISASI AWAL
+       INISIALISASI AWAL & SCHEDULER PENGINGAT OTOMATIS
        ===================================================================== */
     updateDualClocks();
     setInterval(updateDualClocks, 15000);
     renderAll();
+
+    checkDueReminders();
+    setInterval(checkDueReminders, 20000);
+
     if (cloudEnabled) {
       syncFromCloud(false);
     }
