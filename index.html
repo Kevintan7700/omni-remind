@@ -1,960 +1,2851 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>OmniRemind — WIB & Armenia Scheduler</title>
-  
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
-        }
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0b0d" />
+  <title>CHRONOS — Kalender Catatan Interaktif</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =====================================================================
+       SISTEM DESAIN CHRONOS DARK LUXURY & TATA LETAK KALENDER CATATAN
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0b0b0d;
+      --panel: #121214;
+      --panel2: #171719;
+      --panel3: #1b1b1f;
+      --line: #262629;
+      --line-soft: #1f1f23;
+      --gold: #c9a45c;
+      --gold2: #e2c27d;
+      --gold-dim: rgba(201, 164, 92, 0.14);
+      --text: #f2f0eb;
+      --muted: #85838a;
+      --soft: #b7b3aa;
+      --red: #d87878;
+      --green: #7bb59a;
+      --blue: #82a9c8;
+      --amber: #e0b05a;
+      --purple: #b494e0;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Scrollbar halus bertema gelap */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #2c2c32;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #3d3c44;
+    }
+
+    /* =====================================================================
+       KERANGKA UTAMA & SIDEBAR
+       ===================================================================== */
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      background: var(--bg);
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(3px);
+      z-index: 25;
+    }
+
+    .sidebar-backdrop.open {
+      display: block;
+    }
+
+    .sidebar {
+      width: 256px;
+      background: #0e0e10;
+      border-right: 1px solid var(--line);
+      padding: 26px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+      padding: 0 8px 34px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border: 1px solid var(--gold);
+      background: linear-gradient(145deg, rgba(201, 164, 92, 0.16), rgba(201, 164, 92, 0.03));
+      color: var(--gold2);
+      display: grid;
+      place-items: center;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 23px;
+      font-weight: 700;
+      border-radius: 11px;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 16px;
+      letter-spacing: 3px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .brand-name small {
+      display: block;
+      font-size: 8px;
+      letter-spacing: 1.65px;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    .side-label {
+      font-size: 9px;
+      letter-spacing: 1.8px;
+      color: #66636b;
+      padding: 0 12px 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .side-label-spaced {
+      margin-top: 24px;
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-item {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #a7a4aa;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+      width: 100%;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .nav-item > span:first-child {
+      width: 18px;
+      text-align: center;
+      font-size: 15px;
+      color: #77747c;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover {
+      background: #17171a;
+      color: #ffffff;
+    }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(201, 164, 92, 0.17), rgba(201, 164, 92, 0.04));
+      color: var(--gold2);
+      border-color: rgba(201, 164, 92, 0.22);
+      box-shadow: inset 2px 0 var(--gold);
+    }
+
+    .nav-item.active > span:first-child {
+      color: var(--gold);
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10px;
+      background: #252226;
+      color: #d4be8a;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid rgba(201, 164, 92, 0.22);
+    }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding-top: 20px;
+    }
+
+    .storage-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel2);
+      border: 1px solid #28272c;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .storage-icon {
+      color: var(--gold);
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .storage-card strong,
+    .profile strong {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .storage-card small,
+    .profile small {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      margin-top: 2px;
+    }
+
+    .live-dot,
+    .clock-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-left: auto;
+      box-shadow: 0 0 9px rgba(123, 181, 154, 0.55);
+      flex-shrink: 0;
+    }
+
+    .profile {
+      border-top: 1px solid var(--line);
+      padding: 16px 4px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #2b2316;
+      border: 1px solid #6a532c;
+      color: var(--gold2);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .profile-tag {
+      margin-left: auto;
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--gold2);
+      background: rgba(201, 164, 92, 0.1);
+      border: 1px solid rgba(201, 164, 92, 0.25);
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    /* =====================================================================
+       KONTEN UTAMA & TOPBAR
+       ===================================================================== */
+    .main-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 72px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11, 11, 13, 0.85);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 32px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-menu {
+      display: none;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      font-size: 17px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .breadcrumb {
+      color: #77747b;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumb span {
+      padding: 0 8px;
+      color: #49474d;
+    }
+
+    .breadcrumb strong {
+      color: #dcd8ce;
+      font-weight: 600;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .clock-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid #2b292e;
+      border-radius: 999px;
+      padding: 7px 13px;
+      color: #c5c0b6;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .clock-pill .clock-dot {
+      margin: 0;
+      background: var(--gold);
+      box-shadow: 0 0 8px rgba(201, 164, 92, 0.55);
+    }
+
+    .clock-pill i {
+      font-style: normal;
+      height: 12px;
+      width: 1px;
+      background: #3a383e;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 28px 32px 24px;
+      flex: 1;
+    }
+
+    /* =====================================================================
+       HEADER HALAMAN & TOMBOL
+       ===================================================================== */
+    .welcome-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .eyebrow {
+      font-size: 9.5px;
+      letter-spacing: 2px;
+      color: var(--gold);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-transform: uppercase;
+    }
+
+    .eyebrow-line {
+      width: 18px;
+      height: 1px;
+      background: var(--gold);
+    }
+
+    h1, h2, h3, h4, p {
+      margin-top: 0;
+    }
+
+    .page-title {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 32px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      margin: 8px 0 4px;
+      line-height: 1.15;
+    }
+
+    .page-title span {
+      color: var(--gold);
+    }
+
+    .subheading {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin: 0;
+    }
+
+    .primary-button {
+      background: linear-gradient(135deg, #e2c27d, #b58c44);
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      color: #16120c;
+      font-weight: 700;
+      font-size: 12px;
+      box-shadow: 0 6px 20px rgba(201, 164, 92, 0.18);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: filter 0.18s ease, transform 0.18s ease;
+    }
+
+    .primary-button:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .secondary-button {
+      background: var(--panel2);
+      border: 1px solid #323036;
+      border-radius: 8px;
+      padding: 9px 14px;
+      color: var(--soft);
+      font-weight: 600;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+    }
+
+    .secondary-button:hover {
+      border-color: var(--gold);
+      color: var(--gold2);
+      background: #1d1c20;
+    }
+
+    .outline-gold-button {
+      background: rgba(201, 164, 92, 0.08);
+      border: 1px solid #6b542e;
+      color: var(--gold2);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .outline-gold-button:hover {
+      background: rgba(201, 164, 92, 0.18);
+      border-color: var(--gold2);
+    }
+
+    /* =====================================================================
+       PANEL & RINGKASAN SINGKAT
+       ===================================================================== */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .mini-stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .mini-stat span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .mini-stat strong {
+      display: block;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 24px;
+      color: var(--text);
+      margin-top: 3px;
+      line-height: 1.1;
+    }
+
+    .mini-stat strong.gold {
+      color: var(--gold2);
+    }
+
+    .mini-stat-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--panel2);
+      border: 1px solid #2b292e;
+      display: grid;
+      place-items: center;
+      color: var(--gold);
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px;
+    }
+
+    /* =====================================================================
+       TAMPILAN UTAMA KALENDER + INSPEKTOR TANGGAL TERPILIH
+       ===================================================================== */
+    .calendar-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(340px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .calendar-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .month-title-group h2 {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 22px;
+      font-weight: 600;
+      margin: 4px 0 0;
+      color: var(--text);
+    }
+
+    .month-title-group p {
+      margin: 3px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .calendar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-arrow-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--panel2);
+      border: 1px solid #302e35;
+      color: var(--soft);
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+    }
+
+    .nav-arrow-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold2);
+      background: #1f1e24;
+    }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .search-input-wrap {
+      flex: 1;
+      min-width: 190px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .input-control,
+    .select-control,
+    .textarea-control {
+      width: 100%;
+      background: #0d0d0f;
+      border: 1px solid #2d2b31;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .search-input-wrap .input-control {
+      padding-left: 32px;
+      padding-right: 30px;
+      height: 36px;
+    }
+
+    .clear-search-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-size: 15px;
+      padding: 2px 5px;
+      line-height: 1;
+    }
+
+    .clear-search-btn:hover {
+      color: var(--text);
+    }
+
+    .select-control {
+      width: auto;
+      min-width: 155px;
+      height: 36px;
+      padding: 0 11px;
+      font-size: 12px;
+    }
+
+    .input-control:focus,
+    .select-control:focus,
+    .textarea-control:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(201, 164, 92, 0.14);
+    }
+
+    .weekdays-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .weekday-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 6px 0;
+    }
+
+    .weekday-label.weekend {
+      color: #b78578;
+    }
+
+    .calendar-days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .day-cell {
+      min-height: 82px;
+      background: var(--panel2);
+      border: 1px solid #242328;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+      position: relative;
+    }
+
+    .day-cell:hover {
+      border-color: rgba(201, 164, 92, 0.55);
+      background: #1c1b20;
+      transform: translateY(-1px);
+    }
+
+    .day-cell.outside-month {
+      background: rgba(18, 18, 21, 0.45);
+      border-color: #1b1b1f;
+      opacity: 0.58;
+    }
+
+    .day-cell.has-notes {
+      border-color: rgba(201, 164, 92, 0.36);
+      background: linear-gradient(180deg, rgba(201, 164, 92, 0.08) 0%, var(--panel2) 100%);
+    }
+
+    .day-cell.is-today:not(.is-selected) {
+      border-color: rgba(226, 194, 125, 0.65);
+      box-shadow: inset 0 0 0 1px rgba(226, 194, 125, 0.25);
+    }
+
+    .day-cell.is-selected {
+      background: linear-gradient(160deg, rgba(201, 164, 92, 0.24), rgba(201, 164, 92, 0.08));
+      border-color: var(--gold2);
+      box-shadow: 0 0 0 2px rgba(201, 164, 92, 0.28);
+    }
+
+    .day-cell-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .day-number {
+      width: 25px;
+      height: 25px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .day-cell.outside-month .day-number {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .day-cell.is-today .day-number {
+      background: var(--gold);
+      color: #15110b;
+      font-weight: 700;
+    }
+
+    .day-cell.is-selected:not(.is-today) .day-number {
+      background: rgba(226, 194, 125, 0.2);
+      color: var(--gold2);
+      font-weight: 700;
+    }
+
+    .note-count-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(201, 164, 92, 0.18);
+      color: var(--gold2);
+      border: 1px solid rgba(201, 164, 92, 0.35);
+      line-height: 1.4;
+    }
+
+    .day-cell-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 22px;
+    }
+
+    .day-preview-line {
+      font-size: 10.5px;
+      color: var(--soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(11, 11, 13, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 5px;
+      padding: 2px 6px;
+      line-height: 1.3;
+    }
+
+    .category-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .cat-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      display: inline-block;
+    }
+
+    .cat-dot.Kerjaan { background: var(--green); }
+    .cat-dot.Pribadi { background: var(--blue); }
+    .cat-dot.Penting { background: var(--red); }
+    .cat-dot.Belajar { background: var(--amber); }
+    .cat-dot.Lainnya { background: var(--purple); }
+
+    .calendar-legend {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .legend-items {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch-today {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .legend-swatch-selected {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      border: 1px solid var(--gold2);
+      background: rgba(201, 164, 92, 0.25);
+    }
+
+    /* =====================================================================
+       PANEL INSPEKTOR TANGGAL TERPILIH & DAFTAR CATATAN
+       ===================================================================== */
+    .inspector-card {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .inspector-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .inspector-top h2 {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 20px;
+      font-weight: 600;
+      margin: 5px 0 3px;
+    }
+
+    .status-banner {
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel2);
+    }
+
+    .status-banner.has-notes {
+      background: rgba(201, 164, 92, 0.09);
+      border-color: rgba(201, 164, 92, 0.35);
+      color: var(--gold2);
+    }
+
+    .status-banner.empty-date {
+      background: rgba(133, 131, 138, 0.08);
+      border-color: #2b2a30;
+      color: var(--soft);
+    }
+
+    .inline-form-box {
+      background: var(--panel2);
+      border: 1px solid #2b2930;
+      border-radius: 10px;
+      padding: 15px;
+    }
+
+    .form-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .form-header-row h3 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--gold2);
+      margin: 0;
+    }
+
+    .field-group {
+      margin-bottom: 11px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--soft);
+      margin-bottom: 5px;
+    }
+
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .notes-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 440px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .note-item {
+      background: var(--panel2);
+      border: 1px solid #28272c;
+      border-left: 3px solid var(--gold);
+      border-radius: 10px;
+      padding: 13px 14px;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .note-item.cat-Kerjaan { border-left-color: var(--green); }
+    .note-item.cat-Pribadi { border-left-color: var(--blue); }
+    .note-item.cat-Penting { border-left-color: var(--red); }
+    .note-item.cat-Belajar { border-left-color: var(--amber); }
+    .note-item.cat-Lainnya { border-left-color: var(--purple); }
+
+    .note-item:hover {
+      background: #1c1b20;
+      border-color: #36343c;
+    }
+
+    .note-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .note-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .cat-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(201, 164, 92, 0.14);
+      color: var(--gold2);
+      border: 1px solid rgba(201, 164, 92, 0.28);
+    }
+
+    .time-badge {
+      font-size: 10.5px;
+      color: var(--soft);
+      background: #121214;
+      border: 1px solid #2b2a30;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .date-jump-btn {
+      background: transparent;
+      border: 0;
+      color: var(--gold2);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .note-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-action-btn {
+      background: #131316;
+      border: 1px solid #302e36;
+      color: var(--soft);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-action-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold2);
+    }
+
+    .icon-action-btn.danger:hover {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .note-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 4px;
+      word-break: break-word;
+    }
+
+    .note-body {
+      font-size: 12.5px;
+      color: var(--soft);
+      margin: 0;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .empty-date-box {
+      text-align: center;
+      padding: 28px 16px;
+      border: 1px dashed #2e2c33;
+      border-radius: 10px;
+      background: rgba(23, 23, 25, 0.55);
+    }
+
+    .empty-date-icon {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(201, 164, 92, 0.35);
+      background: rgba(201, 164, 92, 0.08);
+      color: var(--gold2);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+    }
+
+    .empty-date-box h3 {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 16px;
+      margin: 0 0 4px;
+    }
+
+    .empty-date-box p {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+
+    /* =====================================================================
+       VIEW TAMBAHAN (ALL NOTES, CATEGORIES, EXPORT/IMPORT)
+       ===================================================================== */
+    .all-notes-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .category-card {
+      background: var(--panel2);
+      border: 1px solid #2a282f;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .category-card h3 {
+      font-size: 15px;
+      margin: 6px 0 2px;
+    }
+
+    .category-card p {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .io-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .io-box {
+      background: var(--panel2);
+      border: 1px solid #2a282f;
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .io-box h3 {
+      font-size: 15px;
+      margin: 0;
+    }
+
+    .io-box p {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    /* =====================================================================
+       MODAL FORM CATATAN & TOAST
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      width: min(540px, 100%);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #141417;
+      border: 1px solid #453a26;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .modal-head h2 {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 21px;
+      margin: 4px 0 0;
+    }
+
+    .close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--panel2);
+      border: 1px solid #2e2c33;
+      color: var(--soft);
+      font-size: 18px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+    }
+
+    .close-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold2);
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+      width: calc(100% - 40px);
+      pointer-events: none;
+    }
+
+    .toast-item {
+      pointer-events: auto;
+      background: #1e1a13;
+      border: 1px solid #755c32;
+      color: var(--gold2);
+      padding: 11px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toast-item.danger {
+      background: #241416;
+      border-color: #7d393d;
+      color: #f09a9a;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: #636068;
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      padding: 20px 2px 4px;
+    }
+
+    .footer b {
+      color: var(--gold);
+      padding: 0 4px;
+    }
+
+    /* =====================================================================
+       RESPONSIVITAS MOBILE & TABLET
+       ===================================================================== */
+    @media (max-width: 1120px) {
+      .calendar-workspace {
+        grid-template-columns: 1fr;
+      }
+      .summary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
-  </script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
-    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+
+    @media (max-width: 860px) {
+      .sidebar {
+        position: fixed;
+        left: -270px;
+        top: 0;
+        bottom: 0;
+        height: 100vh;
+        transition: left 0.24s ease;
+        box-shadow: 16px 0 40px rgba(0, 0, 0, 0.75);
+      }
+      .sidebar.open {
+        left: 0;
+      }
+      .mobile-menu {
+        display: inline-flex;
+      }
+      .topbar {
+        padding: 0 16px;
+        height: 64px;
+      }
+      .page {
+        padding: 20px 16px 20px;
+      }
+      .page-title {
+        font-size: 26px;
+      }
+      .io-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .clock-pill {
+        display: none;
+      }
+      .summary-strip {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .panel {
+        padding: 15px;
+      }
+      .day-cell {
+        min-height: 62px;
+        padding: 6px;
+      }
+      .day-preview-line {
+        display: none;
+      }
+      .field-row-2 {
+        grid-template-columns: 1fr;
+      }
+      .welcome-row .primary-button {
+        width: 100%;
+      }
+    }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+<body>
+  <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
-  <!-- IN-APP ALERT BANNER (Muncul saat ada reminder jatuh tempo) -->
-  <div id="alertBanner" class="hidden fixed top-0 inset-x-0 z-50 bg-amber-500 text-slate-950 px-4 py-3 shadow-xl border-b border-amber-600">
-    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-amber-400 animate-bounce">
-          <i data-lucide="bell-ring" class="w-4 h-4"></i>
-        </span>
-        <div>
-          <p class="text-xs font-bold uppercase tracking-wider opacity-80" id="alertBannerType">REMINDER JATUH TEMPO</p>
-          <p class="font-bold text-sm sm:text-base" id="alertBannerTitle">Judul Reminder</p>
+  <div class="app-shell">
+    <!-- Sidebar Navigasi CHRONOS -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi utama">
+      <a class="brand" href="#kalender" id="brandHomeLink">
+        <span class="brand-mark">C</span>
+        <span class="brand-name">CHRONOS<small>KALENDER CATATAN</small></span>
+      </a>
+
+      <div class="side-label">MENU UTAMA</div>
+      <nav class="nav" role="tablist">
+        <button class="nav-item active" type="button" data-view="calendar">
+          <span>▦</span>
+          <span>Kalender Catatan</span>
+        </button>
+        <button class="nav-item" type="button" data-view="all-notes">
+          <span>▤</span>
+          <span>Semua Catatan</span>
+          <span id="navTotalNotes" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" type="button" data-view="categories">
+          <span>◇</span>
+          <span>Kategori</span>
+        </button>
+        <button class="nav-item" type="button" data-view="io">
+          <span>⇅</span>
+          <span>Ekspor / Impor JSON</span>
+        </button>
+      </nav>
+
+      <div class="side-label side-label-spaced">AKSI CEPAT</div>
+      <div class="nav">
+        <button class="nav-item" type="button" id="sidebarJumpToday">
+          <span>◷</span>
+          <span>Lompat ke Hari Ini</span>
+        </button>
+        <button class="nav-item" type="button" id="sidebarNewNoteBtn">
+          <span>＋</span>
+          <span>Tambah di Tanggal Ini</span>
+        </button>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="storage-card">
+          <div class="storage-icon">✦</div>
+          <div>
+            <strong>Penyimpanan Lokal</strong>
+            <small id="storageStatusText">Otomatis tersimpan di browser</small>
+          </div>
+          <span class="live-dot" title="Aktif"></span>
+        </div>
+
+        <div class="profile">
+          <div class="avatar">C</div>
+          <div>
+            <strong>Ruang Catatan</strong>
+            <small>Mode Kalender Harian</small>
+          </div>
+          <span class="profile-tag">LOKAL</span>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button onclick="bannerAction('done')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Done</button>
-        <button onclick="openSnoozeModal(activeAlertId)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Snooze</button>
-        <button onclick="bannerAction('skip')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-slate-950 text-xs font-semibold">Skip</button>
-        <button onclick="dismissBanner()" class="p-1.5 rounded-lg hover:bg-amber-600/50"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
+    </aside>
+
+    <!-- Area Konten Utama -->
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu" type="button" aria-label="Buka menu navigasi">☰</button>
+          <div class="breadcrumb">
+            CHRONOS <span>/</span> <strong id="breadcrumbView">Kalender Catatan</strong>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <div class="clock-pill" title="Waktu langsung Armenia (AMT) dan Indonesia (WIB)">
+            <span class="clock-dot"></span>
+            <span id="armClockText">AMT --:--</span>
+            <i></i>
+            <span id="wibClockText">WIB --:--</span>
+          </div>
+          <button id="topbarNewNoteBtn" class="primary-button" type="button">
+            <span>＋</span> Catatan Baru
+          </button>
+        </div>
+      </header>
+
+      <main class="page">
+        <div class="welcome-row">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> INSPEKTOR TANGGAL &amp; CATATAN</div>
+            <h1 class="page-title">Kalender Catatan<span>.</span></h1>
+            <p class="subheading">Klik tanggal mana saja di kalender untuk mengecek apakah ada catatan atau menambahkan catatan baru.</p>
+          </div>
+          <div class="calendar-controls">
+            <button id="quickTodayBtn" class="outline-gold-button" type="button">Hari Ini</button>
+            <button id="openModalBtn" class="primary-button" type="button"><span>＋</span> Tambah Catatan</button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Cepat -->
+        <section class="summary-strip" aria-label="Ringkasan catatan">
+          <div class="mini-stat">
+            <div>
+              <span>Total Seluruh Catatan</span>
+              <strong id="statAllNotes" class="gold">0</strong>
+            </div>
+            <div class="mini-stat-icon">▤</div>
+          </div>
+          <div class="mini-stat">
+            <div>
+              <span>Catatan di Bulan Ini</span>
+              <strong id="statMonthNotes">0</strong>
+            </div>
+            <div class="mini-stat-icon">▦</div>
+          </div>
+          <div class="mini-stat">
+            <div>
+              <span>Tanggal Tercatat (Bulan Ini)</span>
+              <strong id="statActiveDays">0</strong>
+            </div>
+            <div class="mini-stat-icon">✦</div>
+          </div>
+          <div class="mini-stat">
+            <div>
+              <span>Catatan di Tanggal Terpilih</span>
+              <strong id="statSelectedDayCount">0</strong>
+            </div>
+            <div class="mini-stat-icon">◷</div>
+          </div>
+        </section>
+
+        <!-- VIEW 1: KALENDER BULANAN + INSPEKTOR TANGGAL TERPILIH -->
+        <section id="view-calendar" class="calendar-workspace" aria-label="Kalender dan detail catatan harian">
+          <!-- Kolom Kiri: Grid Kalender Bulanan -->
+          <div class="panel">
+            <div class="calendar-header-bar">
+              <div class="month-title-group">
+                <div class="eyebrow">PILIH TANGGAL</div>
+                <h2 id="monthTitle">Desember 2026</h2>
+                <p id="monthSubtitle">Klik kotak tanggal untuk melihat status catatan</p>
+              </div>
+              <div class="calendar-controls">
+                <button id="todayNavBtn" class="secondary-button" type="button">Hari Ini</button>
+                <button id="prevMonthBtn" class="nav-arrow-btn" type="button" aria-label="Bulan sebelumnya" title="Bulan sebelumnya">‹</button>
+                <button id="nextMonthBtn" class="nav-arrow-btn" type="button" aria-label="Bulan berikutnya" title="Bulan berikutnya">›</button>
+              </div>
+            </div>
+
+            <!-- Pencarian & Filter Kategori -->
+            <div class="filter-bar">
+              <div class="search-input-wrap">
+                <span class="search-icon">⌕</span>
+                <input
+                  id="searchNotesInput"
+                  class="input-control"
+                  type="search"
+                  placeholder="Cari judul, isi catatan, atau tanggal..."
+                  aria-label="Cari catatan"
+                />
+                <button id="clearSearchBtn" class="clear-search-btn hidden" type="button" aria-label="Hapus pencarian">×</button>
+              </div>
+              <select id="categoryFilterSelect" class="select-control" aria-label="Filter berdasarkan kategori">
+                <option value="all">Semua Kategori</option>
+                <option value="Kerjaan">Kerjaan</option>
+                <option value="Pribadi">Pribadi</option>
+                <option value="Penting">Penting</option>
+                <option value="Belajar">Belajar</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+
+            <!-- Nama Hari (Senin - Minggu) -->
+            <div class="weekdays-grid" aria-hidden="true">
+              <div class="weekday-label">Sen</div>
+              <div class="weekday-label">Sel</div>
+              <div class="weekday-label">Rab</div>
+              <div class="weekday-label">Kam</div>
+              <div class="weekday-label">Jum</div>
+              <div class="weekday-label weekend">Sab</div>
+              <div class="weekday-label weekend">Min</div>
+            </div>
+
+            <!-- Kotak Tanggal -->
+            <div id="calendarDaysGrid" class="calendar-days-grid" role="grid" aria-label="Grid tanggal bulanan"></div>
+
+            <!-- Legenda -->
+            <div class="calendar-legend">
+              <div class="legend-items">
+                <span class="legend-item"><i class="legend-swatch-today"></i> Hari Ini</span>
+                <span class="legend-item"><i class="legend-swatch-selected"></i> Tanggal Dipilih</span>
+                <span class="legend-item"><i class="cat-dot Kerjaan"></i> Kerjaan</span>
+                <span class="legend-item"><i class="cat-dot Pribadi"></i> Pribadi</span>
+                <span class="legend-item"><i class="cat-dot Penting"></i> Penting</span>
+                <span class="legend-item"><i class="cat-dot Belajar"></i> Belajar</span>
+                <span class="legend-item"><i class="cat-dot Lainnya"></i> Lainnya</span>
+              </div>
+              <span id="legendTipText">Badge angka = jumlah catatan</span>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Panel Tanggal Terpilih & Catatan -->
+          <aside class="panel inspector-card" aria-label="Detail catatan tanggal terpilih">
+            <div class="inspector-top">
+              <div>
+                <div class="eyebrow">TANGGAL TERPILIH</div>
+                <h2 id="selectedDateHeading">-</h2>
+                <p id="selectedDateMeta" class="subheading">-</p>
+              </div>
+              <button id="toggleInlineFormBtn" class="secondary-button" type="button">
+                <span>＋</span> Form Cepat
+              </button>
+            </div>
+
+            <!-- Indikator Langsung: Ada Catatan atau Kosong -->
+            <div id="dateStatusBanner" class="status-banner empty-date" role="status">
+              <span id="dateStatusText">Memeriksa status tanggal...</span>
+            </div>
+
+            <!-- Form Inline Tambah / Edit Catatan untuk Tanggal Terpilih -->
+            <form id="inlineNoteForm" class="inline-form-box">
+              <input type="hidden" id="inlineEditingId" value="" />
+              <div class="form-header-row">
+                <h3 id="inlineFormTitle">Tambah Catatan di Tanggal Ini</h3>
+                <button id="cancelInlineEditBtn" class="icon-action-btn hidden" type="button">Batal Edit</button>
+              </div>
+
+              <div class="field-group">
+                <label for="inlineTitleInput">Judul Catatan *</label>
+                <input
+                  id="inlineTitleInput"
+                  class="input-control"
+                  type="text"
+                  maxlength="120"
+                  placeholder="Contoh: Catatan meeting atau belanja bulanan"
+                  required
+                />
+              </div>
+
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="inlineCategorySelect">Kategori</label>
+                  <select id="inlineCategorySelect" class="select-control" style="width: 100%;">
+                    <option value="Kerjaan">Kerjaan</option>
+                    <option value="Pribadi">Pribadi</option>
+                    <option value="Penting">Penting</option>
+                    <option value="Belajar">Belajar</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="inlineTimeInput">Jam (Opsional)</label>
+                  <input id="inlineTimeInput" class="input-control" type="time" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="inlineContentTextarea">Isi Catatan</label>
+                <textarea
+                  id="inlineContentTextarea"
+                  class="textarea-control"
+                  rows="3"
+                  maxlength="1500"
+                  placeholder="Tulis rincian catatan untuk tanggal ini..."
+                ></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button id="resetInlineFormBtn" class="icon-action-btn" type="button">Bersihkan</button>
+                <button id="saveInlineNoteBtn" class="primary-button" type="submit">Simpan Catatan</button>
+              </div>
+            </form>
+
+            <!-- Daftar Catatan pada Tanggal Terpilih -->
+            <div>
+              <div class="form-header-row" style="margin-bottom: 10px;">
+                <h3 id="selectedDayNotesHeading" style="color: var(--text); text-transform: none; letter-spacing: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 17px;">
+                  Daftar Catatan Tanggal Ini
+                </h3>
+                <span id="selectedDayCountLabel" class="subheading">0 catatan</span>
+              </div>
+              <div id="selectedDateNotesList" class="notes-stack custom-scroll"></div>
+            </div>
+          </aside>
+        </section>
+
+        <!-- VIEW 2: SEMUA CATATAN -->
+        <section id="view-all-notes" class="panel hidden" aria-label="Semua catatan">
+          <div class="calendar-header-bar">
+            <div class="month-title-group">
+              <div class="eyebrow">ARSIP LENGKAP</div>
+              <h2>Semua Catatan Tersimpan</h2>
+              <p>Klik tanggal pada catatan mana pun untuk langsung melompat ke tanggal tersebut di kalender.</p>
+            </div>
+            <button class="secondary-button" type="button" data-back-to-calendar="true">← Kembali ke Kalender</button>
+          </div>
+          <div id="allNotesContainer" class="all-notes-list"></div>
+        </section>
+
+        <!-- VIEW 3: KATEGORI -->
+        <section id="view-categories" class="panel hidden" aria-label="Ringkasan kategori">
+          <div class="calendar-header-bar">
+            <div class="month-title-group">
+              <div class="eyebrow">KLASIFIKASI</div>
+              <h2>Catatan per Kategori</h2>
+              <p>Pilih kategori untuk memfilter kalender secara otomatis.</p>
+            </div>
+            <button class="secondary-button" type="button" data-back-to-calendar="true">← Kembali ke Kalender</button>
+          </div>
+          <div id="categoriesGridContainer" class="category-grid"></div>
+        </section>
+
+        <!-- VIEW 4: EKSPOR / IMPOR JSON -->
+        <section id="view-io" class="panel hidden" aria-label="Ekspor dan impor data JSON">
+          <div class="calendar-header-bar">
+            <div class="month-title-group">
+              <div class="eyebrow">CADANGAN &amp; PORTABILITAS</div>
+              <h2>Ekspor &amp; Impor Catatan (JSON)</h2>
+              <p>Simpan cadangan file JSON atau muat ulang data catatan ke browser ini.</p>
+            </div>
+            <button class="secondary-button" type="button" data-back-to-calendar="true">← Kembali ke Kalender</button>
+          </div>
+
+          <div class="io-grid">
+            <div class="io-box">
+              <h3>Unduh Cadangan JSON</h3>
+              <p>Ekspor seluruh catatan kalender beserta tanggal, kategori, dan waktu ke file `.json`.</p>
+              <div class="form-actions" style="justify-content: flex-start;">
+                <button id="exportJsonBtn" class="primary-button" type="button">Unduh File JSON</button>
+              </div>
+            </div>
+
+            <div class="io-box">
+              <h3>Impor dari File JSON</h3>
+              <p>Pilih file `.json` hasil ekspor sebelumnya untuk menggabungkan catatan ke penyimpanan lokal.</p>
+              <div class="form-actions" style="justify-content: flex-start;">
+                <label class="secondary-button" for="importJsonFile">
+                  Pilih File JSON
+                  <input id="importJsonFile" type="file" accept="application/json,.json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <span>CHRONOS <b>•</b> KALENDER CATATAN INTERAKTIF</span>
+          <span id="footerStorageMeta">Tersimpan lokal di perangkat ini</span>
+        </footer>
+      </main>
     </div>
   </div>
 
-  <!-- HEADER & DUAL CLOCK -->
-  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- Brand & Sync Status -->
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/20">
-          <i data-lucide="clock" class="w-5 h-5"></i>
-        </div>
+  <!-- Modal Tambah / Edit Catatan (Bisa Pilih Tanggal Bebas) -->
+  <div id="noteModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalFormTitle">
+    <div class="modal-card">
+      <div class="modal-head">
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-bold text-base sm:text-lg tracking-tight">OmniRemind</h1>
-            <span id="syncBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Local Mode</span>
-          </div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Multi-Timezone Scheduler & Telegram Sync</p>
+          <div class="eyebrow">FORM CATATAN KALENDER</div>
+          <h2 id="modalFormTitle">Tambah Catatan Baru</h2>
         </div>
+        <button id="closeModalBtn" class="close-btn" type="button" aria-label="Tutup modal">×</button>
       </div>
 
-      <!-- Dual Live Clock: WIB & Armenia (12-Hour Format) -->
-      <div class="flex items-center gap-2 sm:gap-3 bg-slate-100 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-        <div class="text-right">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">WIB (Jakarta)</div>
-          <div id="clockWIB" class="font-mono text-xs sm:text-sm font-bold">--:--:-- --</div>
-        </div>
-        <div class="h-6 w-px bg-slate-300 dark:bg-slate-700"></div>
-        <div class="text-left">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">AMT (Armenia)</div>
-          <div id="clockAMT" class="font-mono text-xs sm:text-sm font-bold">--:--:-- --</div>
-        </div>
-      </div>
+      <form id="modalNoteForm">
+        <input type="hidden" id="modalEditingId" value="" />
 
-      <!-- Action Buttons -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <button onclick="openAddModal()" class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span>Tambah</span>
-        </button>
-        <button onclick="openSettingsModal()" title="Settings Firebase & Telegram" class="p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
-          <i data-lucide="settings" class="w-4 h-4"></i>
-        </button>
-        <button onclick="toggleTheme()" title="Ganti Tema Dark/Light" class="p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
-          <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- MAIN CONTENT -->
-  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
-
-    <!-- Quick Stats Bar -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <p class="text-xs text-slate-500 dark:text-slate-400">Aktif / Pending</p>
-        <p id="statActive" class="text-xl font-bold mt-0.5">0</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <p class="text-xs text-slate-500 dark:text-slate-400">Urgent / High</p>
-        <p id="statUrgent" class="text-xl font-bold text-rose-500 mt-0.5">0</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <p class="text-xs text-slate-500 dark:text-slate-400">Tagihan & Recurring</p>
-        <p id="statRecurring" class="text-xl font-bold text-amber-500 mt-0.5">0</p>
-      </div>
-      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <p class="text-xs text-slate-500 dark:text-slate-400">Selesai (Done)</p>
-        <p id="statDone" class="text-xl font-bold text-emerald-500 mt-0.5">0</p>
-      </div>
-    </div>
-
-    <!-- Filter & Search Controls -->
-    <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <div class="relative flex-1">
-          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
-          <input type="text" id="searchInput" oninput="renderReminders()" placeholder="Cari judul, catatan, nominal tagihan..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 outline-none" />
-        </div>
-        <div class="flex gap-2 overflow-x-auto pb-1 sm:pb-0">
-          <select id="filterType" onchange="renderReminders()" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-            <option value="all">Semua Tipe</option>
-            <option value="schedule">Jadwal Harian/Mingguan</option>
-            <option value="todo">To-Do List</option>
-            <option value="bill">Tagihan / Jatuh Tempo</option>
-            <option value="recurring">Recurring Rule</option>
-          </select>
-          <select id="filterCategory" onchange="renderReminders()" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-            <option value="all">Semua Kategori</option>
-            <option value="Kerjaan">Kerjaan</option>
-            <option value="Shift">Shift</option>
-            <option value="Keuangan">Keuangan</option>
-            <option value="Personal">Personal</option>
-            <option value="Lainnya">Lainnya</option>
-          </select>
-          <select id="filterStatus" onchange="renderReminders()" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-            <option value="active">Aktif & Snoozed</option>
-            <option value="all">Semua Status</option>
-            <option value="done">Selesai (Done)</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <!-- Reminder List Container -->
-    <div id="reminderList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-      <!-- Cards injected by JS -->
-    </div>
-
-    <!-- Empty State -->
-    <div id="emptyState" class="hidden text-center py-14 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800">
-      <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400 mb-3">
-        <i data-lucide="calendar-check" class="w-6 h-6"></i>
-      </div>
-      <h3 class="font-semibold text-sm">Belum ada reminder di filter ini</h3>
-      <p class="text-xs text-slate-500 mt-1">Klik tombol <b>+ Tambah</b> di kanan atas untuk membuat reminder baru.</p>
-    </div>
-
-  </main>
-
-  <!-- MODAL: TAMBAH / EDIT REMINDER -->
-  <div id="formModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
-      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h2 id="formModalTitle" class="font-bold text-base">Tambah Reminder Baru</h2>
-        <button onclick="closeFormModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <form id="reminderForm" onsubmit="saveReminder(event)" class="p-5 space-y-4 text-sm">
-        <input type="hidden" id="editId" />
-        
-        <div>
-          <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Judul Reminder *</label>
-          <input type="text" id="inputTitle" required placeholder="Contoh: Cek mutasi deposit / Bayar tagihan internet" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500" />
+        <div class="field-group">
+          <label for="modalDateInput">Tanggal Catatan *</label>
+          <input id="modalDateInput" class="input-control" type="date" required />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Tipe Reminder</label>
-            <select id="inputType" onchange="toggleTypeFields()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-              <option value="schedule">Jadwal Harian/Mingguan</option>
-              <option value="todo">To-Do List Tugas</option>
-              <option value="bill">Tagihan / Jatuh Tempo</option>
-              <option value="recurring">Recurring Rule (Berulang)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Kategori</label>
-            <select id="inputCategory" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+        <div class="field-group">
+          <label for="modalTitleInput">Judul Catatan *</label>
+          <input
+            id="modalTitleInput"
+            class="input-control"
+            type="text"
+            maxlength="120"
+            placeholder="Judul singkat catatan..."
+            required
+          />
+        </div>
+
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="modalCategorySelect">Kategori</label>
+            <select id="modalCategorySelect" class="select-control" style="width: 100%;">
               <option value="Kerjaan">Kerjaan</option>
-              <option value="Shift">Shift</option>
-              <option value="Keuangan">Keuangan</option>
-              <option value="Personal">Personal</option>
+              <option value="Pribadi">Pribadi</option>
+              <option value="Penting">Penting</option>
+              <option value="Belajar">Belajar</option>
               <option value="Lainnya">Lainnya</option>
             </select>
           </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Priority Level</label>
-            <select id="inputPriority" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-              <option value="low">Low</option>
-              <option value="medium" selected>Medium</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Patokan Zona Waktu</label>
-            <select id="inputTimezone" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-              <option value="Asia/Jakarta">WIB (UTC+7)</option>
-              <option value="Asia/Yerevan">Armenia (UTC+4)</option>
-            </select>
+          <div class="field-group">
+            <label for="modalTimeInput">Jam (Opsional)</label>
+            <input id="modalTimeInput" class="input-control" type="time" />
           </div>
         </div>
 
-        <!-- Waktu & Tanggal (Input 12 Jam AM/PM) -->
-        <div class="grid grid-cols-12 gap-2.5">
-          <div class="col-span-5">
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Tanggal</label>
-            <input type="date" id="inputDate" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
-          </div>
-          <div class="col-span-4">
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Jam (12H)</label>
-            <div class="flex gap-1">
-              <select id="inputHour" class="w-full px-2 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-                <option value="12">12</option><option value="1">01</option><option value="2">02</option>
-                <option value="3">03</option><option value="4">04</option><option value="5">05</option>
-                <option value="6">06</option><option value="7">07</option><option value="8">08</option>
-                <option value="9">09</option><option value="10">10</option><option value="11">11</option>
-              </select>
-              <select id="inputMinute" class="w-full px-2 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-                <!-- Diisi JS 00-59 -->
-              </select>
-            </div>
-          </div>
-          <div class="col-span-3">
-            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">AM/PM</label>
-            <select id="inputAmPm" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-              <option value="AM">AM</option>
-              <option value="PM">PM</option>
-            </select>
-          </div>
+        <div class="field-group">
+          <label for="modalContentTextarea">Isi Catatan</label>
+          <textarea
+            id="modalContentTextarea"
+            class="textarea-control"
+            rows="4"
+            maxlength="1500"
+            placeholder="Tulis isi catatan..."
+          ></textarea>
         </div>
 
-        <!-- Opsi Recurring Rule -->
-        <div id="recurringBox" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Aturan Pengulangan (Recurring)</label>
-          <select id="inputRepeat" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-xs">
-            <option value="none">Sekali Saja (Tidak Berulang)</option>
-            <option value="daily">Setiap Hari (Daily)</option>
-            <option value="weekdays">Senin - Jumat (Weekdays)</option>
-            <option value="weekly">Setiap Minggu (Weekly)</option>
-            <option value="monthly">Setiap Bulan (Monthly - Cocok untuk Tagihan)</option>
-          </select>
-        </div>
-
-        <!-- Field Khusus Tagihan -->
-        <div id="billBox" class="hidden">
-          <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Nominal Tagihan (Opsional)</label>
-          <input type="text" id="inputAmount" placeholder="Contoh: Rp 350.000 / $25" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Catatan / Detail</label>
-          <textarea id="inputNotes" rows="2" placeholder="Catatan tambahan atau link..." class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></textarea>
-        </div>
-
-        <div class="flex items-center justify-between pt-2">
-          <label class="flex items-center gap-2 text-xs cursor-pointer">
-            <input type="checkbox" id="inputNotifyTelegram" checked class="rounded text-indigo-600 focus:ring-0" />
-            <span>Kirim Notif ke Telegram saat jatuh tempo</span>
-          </label>
-          <div class="flex gap-2">
-            <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Simpan</button>
-          </div>
+        <div class="form-actions">
+          <button id="cancelModalBtn" class="secondary-button" type="button">Batal</button>
+          <button id="submitModalNoteBtn" class="primary-button" type="submit">Simpan Catatan</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: CUSTOM SNOOZE -->
-  <div id="snoozeModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base">Custom Snooze</h3>
-        <button onclick="closeSnoozeModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Pilih cepat atau ketik sendiri berapa menit reminder ini mau ditunda:</p>
-      <div class="grid grid-cols-4 gap-2">
-        <button type="button" onclick="setSnoozeInput(5)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">5m</button>
-        <button type="button" onclick="setSnoozeInput(15)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">15m</button>
-        <button type="button" onclick="setSnoozeInput(30)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">30m</button>
-        <button type="button" onclick="setSnoozeInput(60)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">1 Jam</button>
-      </div>
-      <div class="flex items-center gap-2">
-        <input type="number" id="customSnoozeMinutes" min="1" max="10080" value="10" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none" />
-        <span class="text-xs font-semibold text-slate-500">Menit</span>
-      </div>
-      <button onclick="confirmSnooze()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Tunda Sekarang</button>
-    </div>
-  </div>
-
-  <!-- MODAL: SETTINGS (FIREBASE, TELEGRAM & BACKUP) -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
-      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h2 class="font-bold text-base">Integrasi & Backup Data</h2>
-        <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <div class="p-5 space-y-5 text-sm max-h-[80vh] overflow-y-auto custom-scroll">
-        
-        <!-- Telegram Config -->
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-xs uppercase tracking-wider text-indigo-500">1. Telegram Bot Integration</h3>
-            <button type="button" onclick="testTelegram()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20">Test Kirim Pesan</button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-1">Bot Token</label>
-              <input type="password" id="cfgTgToken" placeholder="123456:ABC-DEF..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-1">Chat ID</label>
-              <input type="text" id="cfgTgChatId" placeholder="-100... atau 12345678" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Firebase Config -->
-        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <h3 class="font-bold text-xs uppercase tracking-wider text-amber-500">2. Google Firebase Firestore (Sync Lintas Device)</h3>
-          <p class="text-[11px] text-slate-500">Paste objek <code>firebaseConfig</code> dari Firebase Console (Project Settings -> Web App) agar data sinkron antara PC & iOS.</p>
-          <textarea id="cfgFirebaseJson" rows="4" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none"></textarea>
-        </div>
-
-        <!-- Auto-Backup 12 Malam & Manual Export/Import -->
-        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <h3 class="font-bold text-xs uppercase tracking-wider text-emerald-500">3. Backup & Restore (Auto-Backup 12:00 AM)</h3>
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800 p-3 rounded-xl">
-            <div>
-              <p class="text-xs font-semibold">Auto-Backup Setiap 12:00 AM</p>
-              <p class="text-[11px] text-slate-500">Otomatis simpan JSON & kirim file ke Telegram saat tengah malam</p>
-            </div>
-            <select id="cfgBackupTz" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
-              <option value="Asia/Jakarta">Jam 12 Malam WIB</option>
-              <option value="Asia/Yerevan">Jam 12 Malam Armenia</option>
-            </select>
-          </div>
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button type="button" onclick="exportJSON(false)" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export JSON
-            </button>
-            <button type="button" onclick="exportJSON(true)" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600/25 text-xs font-semibold">
-              <i data-lucide="send" class="w-3.5 h-3.5"></i> Backup ke Telegram
-            </button>
-            <label class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600/15 text-indigo-500 hover:bg-indigo-600/25 text-xs font-semibold cursor-pointer">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import JSON
-              <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
-            </label>
-          </div>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Tutup</button>
-          <button type="button" onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Simpan Pengaturan</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Firebase Compat SDKs (Mudah dijalankan langsung di HTML / GitHub Pages) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Wadah Toast Notifikasi -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script>
-    // ================= STATE & STORAGE =================
-    let reminders = JSON.parse(localStorage.getItem('omni_reminders') || '[]');
-    let settings = JSON.parse(localStorage.getItem('omni_settings') || JSON.stringify({
-      tgToken: '',
-      tgChatId: '',
-      firebaseConfig: '',
-      backupTz: 'Asia/Jakarta',
-      lastAutoBackupDate: ''
-    }));
+    (function () {
+      'use strict';
 
-    let db = null;
-    let unsubscribeFirestore = null;
-    let snoozeTargetId = null;
-    let activeAlertId = null;
+      /* =====================================================================
+         KONFIGURASI & UTILITAS TANGGAL / PENYIMPANAN
+         ===================================================================== */
+      const STORAGE_KEY = 'chronos_kalender_catatan_v1';
+      const CATEGORIES = ['Kerjaan', 'Pribadi', 'Penting', 'Belajar', 'Lainnya'];
 
-    // ================= INIT =================
-    document.addEventListener('DOMContentLoaded', () => {
-      // Populate minute dropdown (00 - 59)
-      const minSelect = document.getElementById('inputMinute');
-      for (let i = 0; i < 60; i++) {
-        const val = String(i).padStart(2, '0');
-        minSelect.innerHTML += `<option value="${val}">${val}</option>`;
+      const MONTHS_ID = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+
+      const DAYS_ID = [
+        'Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'
+      ];
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
       }
 
-      // Theme Init
-      const savedTheme = localStorage.getItem('omni_theme') || 'dark';
-      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
-      updateThemeIcon();
-
-      // Init Firebase if configured
-      initFirebase();
-
-      // Start Live Clocks & Scheduler Loop
-      updateDualClocks();
-      setInterval(() => {
-        updateDualClocks();
-        checkDueReminders();
-        checkMidnightAutoBackup();
-      }, 1000);
-
-      renderReminders();
-      lucide.createIcons();
-    });
-
-    // ================= DUAL CLOCK & TIMEZONE HELPER =================
-    function format12Hour(dateObj, timeZone, withSeconds = false) {
-      return new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        hour: '2-digit',
-        minute: '2-digit',
-        ...(withSeconds ? { second: '2-digit' } : {}),
-        hour12: true
-      }).format(dateObj);
-    }
-
-    function formatDateShort(dateObj, timeZone) {
-      return new Intl.DateTimeFormat('id-ID', {
-        timeZone,
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      }).format(dateObj);
-    }
-
-    function updateDualClocks() {
-      const now = new Date();
-      document.getElementById('clockWIB').textContent = format12Hour(now, 'Asia/Jakarta', true);
-      document.getElementById('clockAMT').textContent = format12Hour(now, 'Asia/Yerevan', true);
-    }
-
-    // Konversi input form (Tanggal + 12H + Timezone pilihan) menjadi Unix Timestamp (ms)
-    function buildTimestampFromInput(dateStr, hour12, minuteStr, ampm, timeZone) {
-      let h = parseInt(hour12, 10);
-      if (ampm === 'PM' && h !== 12) h += 12;
-      if (ampm === 'AM' && h === 12) h = 0;
-      const offset = timeZone === 'Asia/Jakarta' ? '+07:00' : '+04:00';
-      const iso = `${dateStr}T${String(h).padStart(2, '0')}:${minuteStr}:00${offset}`;
-      return new Date(iso).getTime();
-    }
-
-    // ================= FIREBASE REAL-TIME SYNC =================
-    function initFirebase() {
-      const badge = document.getElementById('syncBadge');
-      if (!settings.firebaseConfig) {
-        badge.textContent = 'Local Storage';
-        return;
+      function formatDateKey(year, monthIndex, day) {
+        return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
       }
-      try {
-        const config = typeof settings.firebaseConfig === 'string'
-          ? JSON.parse(settings.firebaseConfig)
-          : settings.firebaseConfig;
 
-        if (!firebase.apps.length) {
-          firebase.initializeApp(config);
+      function getTodayKey() {
+        const now = new Date();
+        return formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+      }
+
+      function parseDateKey(dateKey) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) {
+          const now = new Date();
+          return new Date(now.getFullYear(), now.getMonth(), now.getDate());
         }
-        db = firebase.firestore();
-
-        if (unsubscribeFirestore) unsubscribeFirestore();
-        unsubscribeFirestore = db.collection('reminders').onSnapshot((snapshot) => {
-          const cloudData = [];
-          snapshot.forEach(doc => cloudData.push({ id: doc.id, ...doc.data() }));
-          reminders = cloudData;
-          localStorage.setItem('omni_reminders', JSON.stringify(reminders));
-          renderReminders();
-          badge.textContent = 'Firebase Synced';
-          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500';
-        }, (err) => {
-          console.error('Firestore Error:', err);
-          badge.textContent = 'Sync Error';
-          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500';
-        });
-      } catch (e) {
-        console.error('Invalid Firebase Config:', e);
-        badge.textContent = 'Config Invalid';
-      }
-    }
-
-    async function persistItem(item) {
-      const idx = reminders.findIndex(r => r.id === item.id);
-      if (idx > -1) reminders[idx] = item;
-      else reminders.push(item);
-      localStorage.setItem('omni_reminders', JSON.stringify(reminders));
-      renderReminders();
-
-      if (db) {
-        await db.collection('reminders').doc(item.id).set(item);
-      }
-    }
-
-    async function removeItem(id) {
-      if (!confirm('Hapus reminder ini?')) return;
-      reminders = reminders.filter(r => r.id !== id);
-      localStorage.setItem('omni_reminders', JSON.stringify(reminders));
-      renderReminders();
-
-      if (db) {
-        await db.collection('reminders').doc(id).delete();
-      }
-    }
-
-    // ================= CRUD & QUICK ACTIONS =================
-    function openAddModal(editItem = null) {
-      document.getElementById('reminderForm').reset();
-      document.getElementById('editId').value = '';
-      document.getElementById('formModalTitle').textContent = editItem ? 'Edit Reminder' : 'Tambah Reminder Baru';
-
-      if (editItem) {
-        document.getElementById('editId').value = editItem.id;
-        document.getElementById('inputTitle').value = editItem.title;
-        document.getElementById('inputType').value = editItem.type;
-        document.getElementById('inputCategory').value = editItem.category;
-        document.getElementById('inputPriority').value = editItem.priority;
-        document.getElementById('inputTimezone').value = editItem.timezone || 'Asia/Jakarta';
-        document.getElementById('inputRepeat').value = editItem.repeat || 'none';
-        document.getElementById('inputAmount').value = editItem.amount || '';
-        document.getElementById('inputNotes').value = editItem.notes || '';
-        document.getElementById('inputNotifyTelegram').checked = editItem.notifyTelegram !== false;
-
-        // Parse dueAt back to selected timezone fields
-        const d = new Date(editItem.dueAt);
-        const tz = editItem.timezone || 'Asia/Jakarta';
-        const parts = new Intl.DateTimeFormat('en-CA', {
-          timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: 'numeric', minute: '2-digit', hour12: true
-        }).formatToParts(d);
-        const getP = (t) => parts.find(p => p.type === t)?.value;
-        document.getElementById('inputDate').value = `${getP('year')}-${getP('month')}-${getP('day')}`;
-        document.getElementById('inputHour').value = getP('hour');
-        document.getElementById('inputMinute').value = getP('minute');
-        document.getElementById('inputAmPm').value = getP('dayPeriod');
-      } else {
-        // Default hari ini
-        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-        document.getElementById('inputDate').value = today;
+        const [y, m, d] = dateKey.split('-').map(Number);
+        return new Date(y, m - 1, d);
       }
 
-      toggleTypeFields();
-      document.getElementById('formModal').classList.remove('hidden');
-    }
-
-    function closeFormModal() {
-      document.getElementById('formModal').classList.add('hidden');
-    }
-
-    function toggleTypeFields() {
-      const type = document.getElementById('inputType').value;
-      document.getElementById('billBox').classList.toggle('hidden', type !== 'bill');
-      if (type === 'bill' && document.getElementById('inputRepeat').value === 'none') {
-        document.getElementById('inputRepeat').value = 'monthly';
-      }
-      if (type === 'recurring' && document.getElementById('inputRepeat').value === 'none') {
-        document.getElementById('inputRepeat').value = 'daily';
-      }
-    }
-
-    async function saveReminder(e) {
-      e.preventDefault();
-      const id = document.getElementById('editId').value || 'rem_' + Date.now();
-      const tz = document.getElementById('inputTimezone').value;
-      const dueAt = buildTimestampFromInput(
-        document.getElementById('inputDate').value,
-        document.getElementById('inputHour').value,
-        document.getElementById('inputMinute').value,
-        document.getElementById('inputAmPm').value,
-        tz
-      );
-
-      const item = {
-        id,
-        title: document.getElementById('inputTitle').value.trim(),
-        type: document.getElementById('inputType').value,
-        category: document.getElementById('inputCategory').value,
-        priority: document.getElementById('inputPriority').value,
-        timezone: tz,
-        dueAt,
-        repeat: document.getElementById('inputRepeat').value,
-        amount: document.getElementById('inputAmount').value.trim(),
-        notes: document.getElementById('inputNotes').value.trim(),
-        notifyTelegram: document.getElementById('inputNotifyTelegram').checked,
-        status: 'active',
-        notifiedAt: null,
-        updatedAt: Date.now()
-      };
-
-      await persistItem(item);
-      closeFormModal();
-    }
-
-    function getNextOccurrence(currentDueMs, repeatRule) {
-      const d = new Date(currentDueMs);
-      if (repeatRule === 'daily') d.setDate(d.getDate() + 1);
-      else if (repeatRule === 'weekdays') {
-        do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
-      }
-      else if (repeatRule === 'weekly') d.setDate(d.getDate() + 7);
-      else if (repeatRule === 'monthly') d.setMonth(d.getMonth() + 1);
-      return d.getTime();
-    }
-
-    async function markDoneOrSkip(id, actionType) {
-      const item = reminders.find(r => r.id === id);
-      if (!item) return;
-
-      if (item.repeat && item.repeat !== 'none') {
-        // Jika recurring, otomatis majukan ke jadwal berikutnya
-        item.dueAt = getNextOccurrence(item.dueAt, item.repeat);
-        item.status = 'active';
-        item.notifiedAt = null;
-      } else {
-        item.status = actionType === 'done' ? 'done' : 'skipped';
-      }
-      item.updatedAt = Date.now();
-      await persistItem(item);
-      if (activeAlertId === id) dismissBanner();
-    }
-
-    // ================= CUSTOM SNOOZE =================
-    function openSnoozeModal(id) {
-      snoozeTargetId = id;
-      document.getElementById('snoozeModal').classList.remove('hidden');
-    }
-    function closeSnoozeModal() {
-      document.getElementById('snoozeModal').classList.add('hidden');
-    }
-    function setSnoozeInput(mins) {
-      document.getElementById('customSnoozeMinutes').value = mins;
-    }
-    async function confirmSnooze() {
-      const mins = parseInt(document.getElementById('customSnoozeMinutes').value, 10);
-      if (!mins || mins < 1 || !snoozeTargetId) return;
-      const item = reminders.find(r => r.id === snoozeTargetId);
-      if (item) {
-        item.dueAt = Date.now() + mins * 60 * 1000;
-        item.status = 'snoozed';
-        item.notifiedAt = null;
-        item.updatedAt = Date.now();
-        await persistItem(item);
-      }
-      if (activeAlertId === snoozeTargetId) dismissBanner();
-      closeSnoozeModal();
-    }
-
-    // ================= SCHEDULER & TELEGRAM NOTIFICATION =================
-    async function sendTelegramMessage(text) {
-      if (!settings.tgToken || !settings.tgChatId) return false;
-      try {
-        const res = await fetch(`https://api.telegram.org/bot${settings.tgToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: settings.tgChatId,
-            text,
-            parse_mode: 'HTML'
-          })
-        });
-        return res.ok;
-      } catch (e) {
-        console.error('Telegram Send Error:', e);
-        return false;
-      }
-    }
-
-    async function checkDueReminders() {
-      const now = Date.now();
-      for (const item of reminders) {
-        if ((item.status === 'active' || item.status === 'snoozed') && item.dueAt <= now && !item.notifiedAt) {
-          item.notifiedAt = now;
-          await persistItem(item);
-
-          // 1. Tampilkan In-App Banner
-          activeAlertId = item.id;
-          document.getElementById('alertBannerType').textContent = `${item.category} • ${item.priority.toUpperCase()}`;
-          document.getElementById('alertBannerTitle').textContent = item.title;
-          document.getElementById('alertBanner').classList.remove('hidden');
-
-          // 2. Kirim ke Telegram Bot
-          if (item.notifyTelegram !== false) {
-            const wibStr = `${formatDateShort(new Date(item.dueAt), 'Asia/Jakarta')} ${format12Hour(new Date(item.dueAt), 'Asia/Jakarta')}`;
-            const amtStr = `${formatDateShort(new Date(item.dueAt), 'Asia/Yerevan')} ${format12Hour(new Date(item.dueAt), 'Asia/Yerevan')}`;
-            const msg = `🔔 <b>REMINDER: ${item.title}</b>\n`
-              + `📂 Kategori: <b>${item.category}</b> | Priority: <b>${item.priority.toUpperCase()}</b>\n`
-              + (item.amount ? `💰 Nominal: <b>${item.amount}</b>\n` : '')
-              + `🇮🇩 WIB: <code>${wibStr}</code>\n`
-              + `🇦🇲 AMT: <code>${amtStr}</code>\n`
-              + (item.notes ? `📝 ${item.notes}` : '');
-            sendTelegramMessage(msg);
-          }
-        }
-      }
-    }
-
-    function bannerAction(act) {
-      if (!activeAlertId) return;
-      markDoneOrSkip(activeAlertId, act);
-    }
-    function dismissBanner() {
-      document.getElementById('alertBanner').classList.add('hidden');
-      activeAlertId = null;
-    }
-
-    // ================= BACKUP & RESTORE (AUTO 12:00 AM + MANUAL) =================
-    async function checkMidnightAutoBackup() {
-      const now = new Date();
-      const tz = settings.backupTz || 'Asia/Jakarta';
-      const timeStr = new Intl.DateTimeFormat('en-GB', {
-        timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false
-      }).format(now);
-      const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
-
-      // Tepat jam 00:00 dan belum backup hari ini
-      if (timeStr === '00:00' && settings.lastAutoBackupDate !== todayKey) {
-        settings.lastAutoBackupDate = todayKey;
-        localStorage.setItem('omni_settings', JSON.stringify(settings));
-        await exportJSON(true, true);
-      }
-    }
-
-    async function exportJSON(sendToTelegram = false, isAuto = false) {
-      const payload = JSON.stringify({
-        exportedAt: new Date().toISOString(),
-        source: 'OmniRemind',
-        reminders
-      }, null, 2);
-
-      const fileName = `omniremind-backup-${new Date().toISOString().slice(0, 10)}.json`;
-
-      if (!sendToTelegram) {
-        const blob = new Blob([payload], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-        return;
+      function formatReadableDate(dateKey) {
+        const dt = parseDateKey(dateKey);
+        return `${DAYS_ID[dt.getDay()]}, ${dt.getDate()} ${MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
       }
 
-      if (!settings.tgToken || !settings.tgChatId) {
-        if (!isAuto) alert('Isi dulu Bot Token & Chat ID di Settings!');
-        return;
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
       }
 
-      const formData = new FormData();
-      formData.append('chat_id', settings.tgChatId);
-      formData.append('caption', isAuto ? '🕛 Auto-Backup Harian (12:00 AM)' : '💾 Manual Backup JSON OmniRemind');
-      formData.append('document', new Blob([payload], { type: 'application/json' }), fileName);
+      function showToast(message, variant) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
 
-      try {
-        const res = await fetch(`https://api.telegram.org/bot${settings.tgToken}/sendDocument`, {
-          method: 'POST',
-          body: formData
-        });
-        if (!isAuto) alert(res.ok ? 'Backup JSON berhasil dikirim ke Telegram!' : 'Gagal mengirim backup ke Telegram.');
-      } catch (e) {
-        if (!isAuto) alert('Error koneksi Telegram: ' + e.message);
+        const el = document.createElement('div');
+        el.className = `toast-item${variant === 'danger' ? ' danger' : ''}`;
+        el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
       }
-    }
 
-    function importJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async (e) => {
+      function loadNotes() {
         try {
-          const parsed = JSON.parse(e.target.result);
-          const list = Array.isArray(parsed) ? parsed : parsed.reminders;
-          if (!Array.isArray(list)) throw new Error('Format JSON tidak valid');
-          for (const item of list) {
-            await persistItem(item);
-          }
-          alert(`Berhasil restore ${list.length} reminder!`);
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter((item) => item && typeof item.id === 'string' && typeof item.date === 'string');
         } catch (err) {
-          alert('Gagal import JSON: ' + err.message);
+          console.error('Gagal memuat catatan dari localStorage:', err);
+          showToast('Gagal memuat data dari localStorage.', 'danger');
+          return [];
         }
-      };
-      reader.readAsText(file);
-    }
-
-    // ================= RENDER UI =================
-    function renderReminders() {
-      const search = document.getElementById('searchInput').value.toLowerCase();
-      const fType = document.getElementById('filterType').value;
-      const fCat = document.getElementById('filterCategory').value;
-      const fStatus = document.getElementById('filterStatus').value;
-
-      // Update Stats
-      const activeList = reminders.filter(r => r.status === 'active' || r.status === 'snoozed');
-      document.getElementById('statActive').textContent = activeList.length;
-      document.getElementById('statUrgent').textContent = activeList.filter(r => r.priority === 'urgent' || r.priority === 'high').length;
-      document.getElementById('statRecurring').textContent = activeList.filter(r => r.type === 'bill' || (r.repeat && r.repeat !== 'none')).length;
-      document.getElementById('statDone').textContent = reminders.filter(r => r.status === 'done').length;
-
-      // Filter & Sort by Due Date
-      const filtered = reminders
-        .filter(r => {
-          if (fStatus === 'active' && (r.status === 'done' || r.status === 'skipped')) return false;
-          if (fStatus === 'done' && r.status !== 'done') return false;
-          if (fType !== 'all' && r.type !== fType) return false;
-          if (fCat !== 'all' && r.category !== fCat) return false;
-          if (search && !`${r.title} ${r.notes} ${r.amount}`.toLowerCase().includes(search)) return false;
-          return true;
-        })
-        .sort((a, b) => a.dueAt - b.dueAt);
-
-      const container = document.getElementById('reminderList');
-      const empty = document.getElementById('emptyState');
-
-      if (!filtered.length) {
-        container.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
       }
-      empty.classList.add('hidden');
 
-      const priorityBadge = {
-        low: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-        medium: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
-        high: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-        urgent: 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+      function saveNotes(notes) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+          return true;
+        } catch (err) {
+          console.error('Gagal menyimpan catatan ke localStorage:', err);
+          showToast('Penyimpanan browser penuh atau tidak tersedia.', 'danger');
+          return false;
+        }
+      }
+
+      /* =====================================================================
+         STATE APLIKASI & REFERENSI DOM
+         ===================================================================== */
+      const todayKey = getTodayKey();
+      const todayObj = parseDateKey(todayKey);
+
+      const state = {
+        activeView: 'calendar',
+        viewYear: todayObj.getFullYear(),
+        viewMonth: todayObj.getMonth(),
+        selectedDate: todayKey,
+        searchQuery: '',
+        categoryFilter: 'all',
+        inlineFormCollapsed: false,
+        notes: loadNotes()
       };
 
-      const typeLabel = {
-        schedule: 'Jadwal',
-        todo: 'To-Do',
-        bill: 'Tagihan',
-        recurring: 'Recurring'
+      const dom = {
+        sidebar: document.getElementById('sidebar'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+        mobileMenuBtn: document.getElementById('mobileMenuBtn'),
+        brandHomeLink: document.getElementById('brandHomeLink'),
+        navItems: Array.from(document.querySelectorAll('.nav-item[data-view]')),
+        navTotalNotes: document.getElementById('navTotalNotes'),
+        breadcrumbView: document.getElementById('breadcrumbView'),
+        armClockText: document.getElementById('armClockText'),
+        wibClockText: document.getElementById('wibClockText'),
+        statAllNotes: document.getElementById('statAllNotes'),
+        statMonthNotes: document.getElementById('statMonthNotes'),
+        statActiveDays: document.getElementById('statActiveDays'),
+        statSelectedDayCount: document.getElementById('statSelectedDayCount'),
+        viewCalendar: document.getElementById('view-calendar'),
+        viewAllNotes: document.getElementById('view-all-notes'),
+        viewCategories: document.getElementById('view-categories'),
+        viewIo: document.getElementById('view-io'),
+        monthTitle: document.getElementById('monthTitle'),
+        monthSubtitle: document.getElementById('monthSubtitle'),
+        calendarDaysGrid: document.getElementById('calendarDaysGrid'),
+        prevMonthBtn: document.getElementById('prevMonthBtn'),
+        nextMonthBtn: document.getElementById('nextMonthBtn'),
+        todayNavBtn: document.getElementById('todayNavBtn'),
+        quickTodayBtn: document.getElementById('quickTodayBtn'),
+        sidebarJumpToday: document.getElementById('sidebarJumpToday'),
+        sidebarNewNoteBtn: document.getElementById('sidebarNewNoteBtn'),
+        topbarNewNoteBtn: document.getElementById('topbarNewNoteBtn'),
+        openModalBtn: document.getElementById('openModalBtn'),
+        searchNotesInput: document.getElementById('searchNotesInput'),
+        clearSearchBtn: document.getElementById('clearSearchBtn'),
+        categoryFilterSelect: document.getElementById('categoryFilterSelect'),
+        selectedDateHeading: document.getElementById('selectedDateHeading'),
+        selectedDateMeta: document.getElementById('selectedDateMeta'),
+        toggleInlineFormBtn: document.getElementById('toggleInlineFormBtn'),
+        dateStatusBanner: document.getElementById('dateStatusBanner'),
+        dateStatusText: document.getElementById('dateStatusText'),
+        inlineNoteForm: document.getElementById('inlineNoteForm'),
+        inlineEditingId: document.getElementById('inlineEditingId'),
+        inlineFormTitle: document.getElementById('inlineFormTitle'),
+        cancelInlineEditBtn: document.getElementById('cancelInlineEditBtn'),
+        resetInlineFormBtn: document.getElementById('resetInlineFormBtn'),
+        saveInlineNoteBtn: document.getElementById('saveInlineNoteBtn'),
+        inlineTitleInput: document.getElementById('inlineTitleInput'),
+        inlineCategorySelect: document.getElementById('inlineCategorySelect'),
+        inlineTimeInput: document.getElementById('inlineTimeInput'),
+        inlineContentTextarea: document.getElementById('inlineContentTextarea'),
+        selectedDayNotesHeading: document.getElementById('selectedDayNotesHeading'),
+        selectedDayCountLabel: document.getElementById('selectedDayCountLabel'),
+        selectedDateNotesList: document.getElementById('selectedDateNotesList'),
+        allNotesContainer: document.getElementById('allNotesContainer'),
+        categoriesGridContainer: document.getElementById('categoriesGridContainer'),
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        importJsonFile: document.getElementById('importJsonFile'),
+        storageStatusText: document.getElementById('storageStatusText'),
+        footerStorageMeta: document.getElementById('footerStorageMeta'),
+        noteModalBackdrop: document.getElementById('noteModalBackdrop'),
+        modalFormTitle: document.getElementById('modalFormTitle'),
+        closeModalBtn: document.getElementById('closeModalBtn'),
+        cancelModalBtn: document.getElementById('cancelModalBtn'),
+        modalNoteForm: document.getElementById('modalNoteForm'),
+        modalEditingId: document.getElementById('modalEditingId'),
+        modalDateInput: document.getElementById('modalDateInput'),
+        modalTitleInput: document.getElementById('modalTitleInput'),
+        modalCategorySelect: document.getElementById('modalCategorySelect'),
+        modalTimeInput: document.getElementById('modalTimeInput'),
+        modalContentTextarea: document.getElementById('modalContentTextarea'),
+        submitModalNoteBtn: document.getElementById('submitModalNoteBtn')
       };
 
-      container.innerHTML = filtered.map(r => {
-        const d = new Date(r.dueAt);
-        const isOverdue = (r.status === 'active' || r.status === 'snoozed') && r.dueAt < Date.now();
-        const wibTime = `${formatDateShort(d, 'Asia/Jakarta')} • ${format12Hour(d, 'Asia/Jakarta')}`;
-        const amtTime = `${formatDateShort(d, 'Asia/Yerevan')} • ${format12Hour(d, 'Asia/Yerevan')}`;
+      /* =====================================================================
+         JAM GANDA LANGSUNG (ARMENIA AMT & INDONESIA WIB)
+         ===================================================================== */
+      function updateDualClocks() {
+        const now = new Date();
+        try {
+          const armFmt = new Intl.DateTimeFormat('id-ID', {
+            timeZone: 'Asia/Yerevan',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).format(now);
 
-        return `
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border ${isOverdue ? 'border-rose-500/60' : 'border-slate-200 dark:border-slate-800'} flex flex-col justify-between gap-3 transition hover:shadow-md">
-            <div class="space-y-2">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${priorityBadge[r.priority] || priorityBadge.medium}">${r.priority}</span>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">${r.category}</span>
-                  <span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">${typeLabel[r.type] || r.type}</span>
-                  ${r.repeat && r.repeat !== 'none' ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-500">↻ ${r.repeat}</span>` : ''}
-                  ${r.status === 'snoozed' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-500">Snoozed</span>` : ''}
-                </div>
-                <div class="flex items-center gap-1">
-                  <button onclick='openAddModal(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="edit-2" class="w-3.5 h-3.5"></i></button>
-                  <button onclick="removeItem('${r.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                </div>
-              </div>
+          const wibFmt = new Intl.DateTimeFormat('id-ID', {
+            timeZone: 'Asia/Jakarta',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).format(now);
 
-              <div>
-                <h3 class="font-bold text-sm sm:text-base ${r.status === 'done' ? 'line-through opacity-50' : ''}">${r.title}</h3>
-                ${r.amount ? `<p class="text-xs font-bold text-emerald-500 mt-0.5">Tagihan: ${r.amount}</p>` : ''}
-                ${r.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${r.notes}</p>` : ''}
-              </div>
+          dom.armClockText.textContent = `AMT ${armFmt}`;
+          dom.wibClockText.textContent = `WIB ${wibFmt}`;
+        } catch (_err) {
+          dom.armClockText.textContent = 'AMT --:--';
+          dom.wibClockText.textContent = 'WIB --:--';
+        }
+      }
 
-              <!-- Dual Time Display -->
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80">
-                  <div class="text-[10px] font-semibold text-indigo-500">🇮🇩 WIB</div>
-                  <div class="text-[11px] font-mono font-semibold">${wibTime}</div>
-                </div>
-                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80">
-                  <div class="text-[10px] font-semibold text-emerald-500">🇦🇲 Armenia</div>
-                  <div class="text-[11px] font-mono font-semibold">${amtTime}</div>
-                </div>
-              </div>
+      /* =====================================================================
+         FILTER, PENGELOMPOKAN & PENGURUTAN CATATAN
+         ===================================================================== */
+      function getMatchingNotes() {
+        const q = state.searchQuery.trim().toLowerCase();
+        const cat = state.categoryFilter;
+
+        return state.notes.filter((note) => {
+          if (cat !== 'all' && note.category !== cat) return false;
+          if (!q) return true;
+          const readable = formatReadableDate(note.date).toLowerCase();
+          const blob = `${note.title || ''} ${note.content || ''} ${note.category || ''} ${note.date || ''} ${readable}`.toLowerCase();
+          return blob.includes(q);
+        });
+      }
+
+      function sortDayNotes(list) {
+        return [...list].sort((a, b) => {
+          if (a.time && b.time) return a.time.localeCompare(b.time);
+          if (a.time && !b.time) return -1;
+          if (!a.time && b.time) return 1;
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
+      }
+
+      function groupByDate(notesList) {
+        const map = new Map();
+        for (const note of notesList) {
+          if (!map.has(note.date)) map.set(note.date, []);
+          map.get(note.date).push(note);
+        }
+        for (const [key, list] of map.entries()) {
+          map.set(key, sortDayNotes(list));
+        }
+        return map;
+      }
+
+      /* =====================================================================
+         RENDER RINGKASAN, KALENDER BULANAN & INSPEKTOR TANGGAL
+         ===================================================================== */
+      function renderStatsAndStorageInfo() {
+        const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
+        const monthNotes = state.notes.filter((n) => String(n.date || '').startsWith(monthPrefix));
+        const activeDaysSet = new Set(monthNotes.map((n) => n.date));
+        const selectedDayNotes = state.notes.filter((n) => n.date === state.selectedDate);
+
+        dom.statAllNotes.textContent = String(state.notes.length);
+        dom.statMonthNotes.textContent = String(monthNotes.length);
+        dom.statActiveDays.textContent = String(activeDaysSet.size);
+        dom.statSelectedDayCount.textContent = String(selectedDayNotes.length);
+        dom.navTotalNotes.textContent = String(state.notes.length);
+
+        const infoLabel = `${state.notes.length} catatan tersimpan di localStorage`;
+        dom.storageStatusText.textContent = infoLabel;
+        dom.footerStorageMeta.textContent = infoLabel;
+      }
+
+      function renderCalendarGrid() {
+        const year = state.viewYear;
+        const month = state.viewMonth;
+        const monthPrefix = `${year}-${pad2(month + 1)}-`;
+
+        dom.monthTitle.textContent = `${MONTHS_ID[month]} ${year}`;
+
+        const filtered = getMatchingNotes();
+        const grouped = groupByDate(filtered);
+        const filteredInMonthCount = filtered.filter((n) => String(n.date || '').startsWith(monthPrefix)).length;
+
+        const isFiltering = Boolean(state.searchQuery.trim()) || state.categoryFilter !== 'all';
+        dom.monthSubtitle.textContent = isFiltering
+          ? `${filteredInMonthCount} catatan cocok pada ${MONTHS_ID[month]} ${year} (klik tanggal untuk detail)`
+          : `${filteredInMonthCount} catatan pada ${MONTHS_ID[month]} ${year} — klik tanggal untuk melihat isinya`;
+
+        // Senin = 0 ... Minggu = 6
+        const firstDaySunZero = new Date(year, month, 1).getDay();
+        const leadingOffset = (firstDaySunZero + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+        const totalCells = leadingOffset + daysInMonth <= 35 ? 35 : 42;
+
+        dom.calendarDaysGrid.innerHTML = '';
+
+        for (let idx = 0; idx < totalCells; idx++) {
+          let cellYear = year;
+          let cellMonth = month;
+          let cellDay = 1;
+          let inCurrentMonth = true;
+
+          if (idx < leadingOffset) {
+            cellDay = daysInPrevMonth - leadingOffset + idx + 1;
+            cellMonth = month - 1;
+            if (cellMonth < 0) {
+              cellMonth = 11;
+              cellYear = year - 1;
+            }
+            inCurrentMonth = false;
+          } else if (idx >= leadingOffset + daysInMonth) {
+            cellDay = idx - (leadingOffset + daysInMonth) + 1;
+            cellMonth = month + 1;
+            if (cellMonth > 11) {
+              cellMonth = 0;
+              cellYear = year + 1;
+            }
+            inCurrentMonth = false;
+          } else {
+            cellDay = idx - leadingOffset + 1;
+            inCurrentMonth = true;
+          }
+
+          const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
+          const dayNotes = grouped.get(dateKey) || [];
+          const hasNotes = dayNotes.length > 0;
+          const isToday = dateKey === todayKey;
+          const isSelected = dateKey === state.selectedDate;
+
+          const cellBtn = document.createElement('button');
+          cellBtn.type = 'button';
+          cellBtn.className = [
+            'day-cell',
+            !inCurrentMonth ? 'outside-month' : '',
+            hasNotes ? 'has-notes' : '',
+            isToday ? 'is-today' : '',
+            isSelected ? 'is-selected' : ''
+          ].filter(Boolean).join(' ');
+
+          cellBtn.setAttribute('aria-pressed', String(isSelected));
+          cellBtn.setAttribute(
+            'aria-label',
+            `${formatReadableDate(dateKey)}: ${hasNotes ? `${dayNotes.length} catatan` : 'tidak ada catatan'}`
+          );
+
+          const topHtml = `
+            <div class="day-cell-top">
+              <span class="day-number">${cellDay}</span>
+              ${hasNotes ? `<span class="note-count-pill" title="${dayNotes.length} catatan">${dayNotes.length}</span>` : ''}
             </div>
+          `;
 
-            <!-- Action Buttons -->
-            ${r.status !== 'done' ? `
-              <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button onclick="markDoneOrSkip('${r.id}', 'done')" class="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Done</button>
-                <button onclick="openSnoozeModal('${r.id}')" class="flex-1 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-xs font-semibold transition">Snooze</button>
-                <button onclick="markDoneOrSkip('${r.id}', 'skip')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 text-xs font-semibold transition">Skip</button>
+          let bottomHtml = '<div class="day-cell-bottom"></div>';
+          if (hasNotes) {
+            const firstNote = dayNotes[0];
+            const dots = dayNotes.slice(0, 5).map((n) => `<span class="cat-dot ${escapeHtml(n.category || 'Lainnya')}"></span>`).join('');
+            const extraText = dayNotes.length > 1 ? ` (+${dayNotes.length - 1})` : '';
+            bottomHtml = `
+              <div class="day-cell-bottom">
+                <div class="day-preview-line">${escapeHtml(firstNote.title)}${escapeHtml(extraText)}</div>
+                <div class="category-dots">${dots}</div>
               </div>
-            ` : `
-              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs text-emerald-500 font-semibold">
-                <span>✓ Selesai</span>
-                <button onclick="markDoneOrSkip('${r.id}', 'active')" class="text-slate-400 hover:underline text-[11px]">Aktifkan Lagi</button>
-              </div>
-            `}
+            `;
+          }
+
+          cellBtn.innerHTML = topHtml + bottomHtml;
+
+          cellBtn.addEventListener('click', () => {
+            selectDateKey(dateKey);
+          });
+
+          dom.calendarDaysGrid.appendChild(cellBtn);
+        }
+      }
+
+      function createNoteCard(note, options) {
+        const opts = options || {};
+        const card = document.createElement('article');
+        card.className = `note-item cat-${escapeHtml(note.category || 'Lainnya')}`;
+
+        const timeBadge = note.time
+          ? `<span class="time-badge">◷ ${escapeHtml(note.time)}</span>`
+          : '';
+
+        const dateLink = opts.showDateJump
+          ? `<button type="button" class="date-jump-btn" data-jump-date="${escapeHtml(note.date)}">${escapeHtml(formatReadableDate(note.date))}</button>`
+          : '';
+
+        const contentBlock = note.content
+          ? `<p class="note-body">${escapeHtml(note.content)}</p>`
+          : `<p class="note-body" style="color: var(--muted); font-style: italic;">Tidak ada rincian tambahan.</p>`;
+
+        card.innerHTML = `
+          <div class="note-item-head">
+            <div class="note-badges">
+              <span class="cat-badge">${escapeHtml(note.category || 'Lainnya')}</span>
+              ${timeBadge}
+              ${dateLink}
+            </div>
+            <div class="note-actions">
+              <button type="button" class="icon-action-btn" data-edit-id="${escapeHtml(note.id)}">Edit</button>
+              <button type="button" class="icon-action-btn danger" data-delete-id="${escapeHtml(note.id)}">Hapus</button>
+            </div>
           </div>
+          <h4 class="note-title">${escapeHtml(note.title)}</h4>
+          ${contentBlock}
         `;
-      }).join('');
 
-      lucide.createIcons();
-    }
+        card.querySelector('[data-edit-id]').addEventListener('click', () => {
+          openEditModal(note.id);
+        });
 
-    // ================= SETTINGS & THEME =================
-    function openSettingsModal() {
-      document.getElementById('cfgTgToken').value = settings.tgToken || '';
-      document.getElementById('cfgTgChatId').value = settings.tgChatId || '';
-      document.getElementById('cfgFirebaseJson').value = settings.firebaseConfig || '';
-      document.getElementById('cfgBackupTz').value = settings.backupTz || 'Asia/Jakarta';
-      document.getElementById('settingsModal').classList.remove('hidden');
-    }
-    function closeSettingsModal() {
-      document.getElementById('settingsModal').classList.add('hidden');
-    }
-    function saveSettings() {
-      settings.tgToken = document.getElementById('cfgTgToken').value.trim();
-      settings.tgChatId = document.getElementById('cfgTgChatId').value.trim();
-      settings.firebaseConfig = document.getElementById('cfgFirebaseJson').value.trim();
-      settings.backupTz = document.getElementById('cfgBackupTz').value;
-      localStorage.setItem('omni_settings', JSON.stringify(settings));
-      initFirebase();
-      closeSettingsModal();
-      alert('Pengaturan tersimpan!');
-    }
-    async function testTelegram() {
-      settings.tgToken = document.getElementById('cfgTgToken').value.trim();
-      settings.tgChatId = document.getElementById('cfgTgChatId').value.trim();
-      const ok = await sendTelegramMessage('✅ <b>OmniRemind Connected!</b>\nNotifikasi Telegram & Auto-Backup sudah siap.');
-      alert(ok ? 'Pesan test terkirim ke Telegram!' : 'Gagal kirim! Cek Bot Token & Chat ID.');
-    }
+        card.querySelector('[data-delete-id]').addEventListener('click', () => {
+          deleteNoteById(note.id);
+        });
 
-    function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('omni_theme', isDark ? 'dark' : 'light');
-      updateThemeIcon();
-    }
-    function updateThemeIcon() {
-      const isDark = document.documentElement.classList.contains('dark');
-      const icon = document.getElementById('themeIcon');
-      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
-      lucide.createIcons();
-    }
+        const jumpEl = card.querySelector('[data-jump-date]');
+        if (jumpEl) {
+          jumpEl.addEventListener('click', () => {
+            selectDateKey(note.date);
+            switchView('calendar');
+          });
+        }
+
+        return card;
+      }
+
+      function syncInlineFormState() {
+        const isEditing = Boolean(dom.inlineEditingId.value);
+        if (state.inlineFormCollapsed && !isEditing) {
+          dom.inlineNoteForm.classList.add('hidden');
+          dom.toggleInlineFormBtn.innerHTML = '<span>＋</span> Form Cepat';
+        } else {
+          dom.inlineNoteForm.classList.remove('hidden');
+          dom.toggleInlineFormBtn.innerHTML = '− Sembunyikan Form';
+        }
+
+        if (isEditing) {
+          dom.inlineFormTitle.textContent = `Edit Catatan (${formatReadableDate(state.selectedDate)})`;
+          dom.saveInlineNoteBtn.textContent = 'Perbarui Catatan';
+          dom.cancelInlineEditBtn.classList.remove('hidden');
+        } else {
+          dom.inlineFormTitle.textContent = `Tambah Catatan (${formatReadableDate(state.selectedDate)})`;
+          dom.saveInlineNoteBtn.textContent = 'Simpan Catatan';
+          dom.cancelInlineEditBtn.classList.add('hidden');
+        }
+      }
+
+      function renderSelectedDateInspector() {
+        const dateKey = state.selectedDate;
+        const isToday = dateKey === todayKey;
+
+        dom.selectedDateHeading.textContent = formatReadableDate(dateKey);
+        dom.selectedDateMeta.textContent = isToday
+          ? `Hari ini · Kode ${dateKey}`
+          : `Kode tanggal: ${dateKey}`;
+
+        syncInlineFormState();
+
+        const totalOnDate = state.notes.filter((n) => n.date === dateKey).length;
+        const filteredOnDate = sortDayNotes(
+          getMatchingNotes().filter((n) => n.date === dateKey)
+        );
+
+        // Banner status jelas: apakah tanggal yang diklik memiliki catatan atau kosong
+        if (totalOnDate > 0) {
+          dom.dateStatusBanner.className = 'status-banner has-notes';
+          dom.dateStatusText.textContent =
+            filteredOnDate.length === totalOnDate
+              ? `Ada ${totalOnDate} catatan pada tanggal ini.`
+              : `Ada ${totalOnDate} catatan di tanggal ini (${filteredOnDate.length} sesuai filter).`;
+        } else {
+          dom.dateStatusBanner.className = 'status-banner empty-date';
+          dom.dateStatusText.textContent = 'Belum ada catatan pada tanggal ini.';
+        }
+
+        dom.selectedDayNotesHeading.textContent = `Catatan · ${formatReadableDate(dateKey)}`;
+        dom.selectedDayCountLabel.textContent = `${filteredOnDate.length} ditampilkan`;
+        dom.selectedDateNotesList.innerHTML = '';
+
+        if (filteredOnDate.length === 0) {
+          const emptyEl = document.createElement('div');
+          emptyEl.className = 'empty-date-box';
+          emptyEl.innerHTML = `
+            <div class="empty-date-icon">◇</div>
+            <h3>${totalOnDate > 0 ? 'Tidak ada catatan cocok dengan filter' : 'Tanggal ini belum punya catatan'}</h3>
+            <p>${
+              totalOnDate > 0
+                ? 'Ubah kata kunci pencarian atau kategori untuk melihat catatan pada tanggal ini.'
+                : 'Klik tombol di bawah atau isi form cepat di atas untuk mencatat sesuatu pada tanggal ini.'
+            }</p>
+            <button type="button" class="outline-gold-button" id="emptyCreateForSelectedBtn">
+              <span>＋</span> Buat Catatan di Tanggal Ini
+            </button>
+          `;
+          dom.selectedDateNotesList.appendChild(emptyEl);
+
+          emptyEl.querySelector('#emptyCreateForSelectedBtn').addEventListener('click', () => {
+            state.inlineFormCollapsed = false;
+            syncInlineFormState();
+            dom.inlineTitleInput.focus();
+          });
+          return;
+        }
+
+        filteredOnDate.forEach((note) => {
+          dom.selectedDateNotesList.appendChild(createNoteCard(note, { showDateJump: false }));
+        });
+      }
+
+      function renderAllNotesView() {
+        const list = [...getMatchingNotes()].sort((a, b) => {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return String(a.time || '').localeCompare(String(b.time || ''));
+        });
+
+        dom.allNotesContainer.innerHTML = '';
+        if (list.length === 0) {
+          dom.allNotesContainer.innerHTML = `
+            <div class="empty-date-box" style="grid-column: 1 / -1;">
+              <div class="empty-date-icon">▤</div>
+              <h3>Belum ada catatan tersimpan</h3>
+              <p>Mulai tambahkan catatan dari kalender bulanan atau tombol Catatan Baru.</p>
+            </div>
+          `;
+          return;
+        }
+
+        list.forEach((note) => {
+          dom.allNotesContainer.appendChild(createNoteCard(note, { showDateJump: true }));
+        });
+      }
+
+      function renderCategoriesView() {
+        dom.categoriesGridContainer.innerHTML = '';
+
+        CATEGORIES.forEach((catName) => {
+          const count = state.notes.filter((n) => n.category === catName).length;
+          const card = document.createElement('div');
+          card.className = 'category-card';
+          card.innerHTML = `
+            <div>
+              <span class="cat-dot ${escapeHtml(catName)}"></span>
+              <h3>${escapeHtml(catName)}</h3>
+              <p>${count} catatan pada kategori ini</p>
+            </div>
+            <div>
+              <button type="button" class="secondary-button" style="width: 100%;" data-filter-cat="${escapeHtml(catName)}">
+                Lihat di Kalender →
+              </button>
+            </div>
+          `;
+
+          card.querySelector('[data-filter-cat]').addEventListener('click', () => {
+            state.categoryFilter = catName;
+            dom.categoryFilterSelect.value = catName;
+            switchView('calendar');
+            renderAll();
+          });
+
+          dom.categoriesGridContainer.appendChild(card);
+        });
+      }
+
+      function renderAll() {
+        renderStatsAndStorageInfo();
+        renderCalendarGrid();
+        renderSelectedDateInspector();
+        renderAllNotesView();
+        renderCategoriesView();
+      }
+
+      /* =====================================================================
+         NAVIGASI TANGGAL, BULAN & VIEW
+         ===================================================================== */
+      function selectDateKey(dateKey) {
+        state.selectedDate = dateKey;
+        const dt = parseDateKey(dateKey);
+        state.viewYear = dt.getFullYear();
+        state.viewMonth = dt.getMonth();
+
+        if (!dom.inlineEditingId.value) {
+          resetInlineForm();
+        }
+        renderAll();
+      }
+
+      function jumpToToday() {
+        const nowKey = getTodayKey();
+        const nowObj = parseDateKey(nowKey);
+        state.viewYear = nowObj.getFullYear();
+        state.viewMonth = nowObj.getMonth();
+        state.selectedDate = nowKey;
+        if (!dom.inlineEditingId.value) {
+          resetInlineForm();
+        }
+        switchView('calendar');
+        renderAll();
+        showToast('Kembali ke hari ini.');
+      }
+
+      function shiftMonth(delta) {
+        let nextMonth = state.viewMonth + delta;
+        let nextYear = state.viewYear;
+        if (nextMonth < 0) {
+          nextMonth = 11;
+          nextYear -= 1;
+        } else if (nextMonth > 11) {
+          nextMonth = 0;
+          nextYear += 1;
+        }
+        state.viewYear = nextYear;
+        state.viewMonth = nextMonth;
+        renderAll();
+      }
+
+      function switchView(viewName) {
+        state.activeView = viewName;
+
+        dom.navItems.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.view === viewName);
+        });
+
+        dom.viewCalendar.classList.toggle('hidden', viewName !== 'calendar');
+        dom.viewAllNotes.classList.toggle('hidden', viewName !== 'all-notes');
+        dom.viewCategories.classList.toggle('hidden', viewName !== 'categories');
+        dom.viewIo.classList.toggle('hidden', viewName !== 'io');
+
+        const labels = {
+          'calendar': 'Kalender Catatan',
+          'all-notes': 'Semua Catatan',
+          'categories': 'Kategori',
+          'io': 'Ekspor / Impor JSON'
+        };
+        dom.breadcrumbView.textContent = labels[viewName] || 'Kalender Catatan';
+        closeMobileSidebar();
+      }
+
+      function openMobileSidebar() {
+        dom.sidebar.classList.add('open');
+        dom.sidebarBackdrop.classList.add('open');
+      }
+
+      function closeMobileSidebar() {
+        dom.sidebar.classList.remove('open');
+        dom.sidebarBackdrop.classList.remove('open');
+      }
+
+      /* =====================================================================
+         CRUD CATATAN (INLINE & MODAL)
+         ===================================================================== */
+      function resetInlineForm() {
+        dom.inlineEditingId.value = '';
+        dom.inlineTitleInput.value = '';
+        dom.inlineCategorySelect.value = 'Kerjaan';
+        dom.inlineTimeInput.value = '';
+        dom.inlineContentTextarea.value = '';
+        syncInlineFormState();
+      }
+
+      function deleteNoteById(noteId) {
+        const idx = state.notes.findIndex((n) => n.id === noteId);
+        if (idx === -1) return;
+
+        const target = state.notes[idx];
+        state.notes.splice(idx, 1);
+        if (saveNotes(state.notes)) {
+          if (dom.inlineEditingId.value === noteId) {
+            resetInlineForm();
+          }
+          renderAll();
+          showToast(`Catatan "${target.title}" dihapus.`, 'danger');
+        }
+      }
+
+      function openCreateModal(presetDateKey) {
+        dom.modalEditingId.value = '';
+        dom.modalFormTitle.textContent = 'Tambah Catatan Baru';
+        dom.submitModalNoteBtn.textContent = 'Simpan Catatan';
+        dom.modalDateInput.value = presetDateKey || state.selectedDate || todayKey;
+        dom.modalTitleInput.value = '';
+        dom.modalCategorySelect.value = 'Kerjaan';
+        dom.modalTimeInput.value = '';
+        dom.modalContentTextarea.value = '';
+        dom.noteModalBackdrop.classList.remove('hidden');
+        setTimeout(() => dom.modalTitleInput.focus(), 40);
+      }
+
+      function openEditModal(noteId) {
+        const note = state.notes.find((n) => n.id === noteId);
+        if (!note) return;
+
+        dom.modalEditingId.value = note.id;
+        dom.modalFormTitle.textContent = 'Edit Catatan';
+        dom.submitModalNoteBtn.textContent = 'Perbarui Catatan';
+        dom.modalDateInput.value = note.date || state.selectedDate;
+        dom.modalTitleInput.value = note.title || '';
+        dom.modalCategorySelect.value = CATEGORIES.includes(note.category) ? note.category : 'Lainnya';
+        dom.modalTimeInput.value = note.time || '';
+        dom.modalContentTextarea.value = note.content || '';
+        dom.noteModalBackdrop.classList.remove('hidden');
+        setTimeout(() => dom.modalTitleInput.focus(), 40);
+      }
+
+      function closeNoteModal() {
+        dom.noteModalBackdrop.classList.add('hidden');
+        dom.modalEditingId.value = '';
+      }
+
+      dom.inlineNoteForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = dom.inlineTitleInput.value.trim();
+        if (!title) {
+          showToast('Judul catatan wajib diisi.', 'danger');
+          dom.inlineTitleInput.focus();
+          return;
+        }
+
+        const category = dom.inlineCategorySelect.value || 'Lainnya';
+        const time = dom.inlineTimeInput.value || '';
+        const content = dom.inlineContentTextarea.value.trim();
+        const editingId = dom.inlineEditingId.value;
+
+        if (editingId) {
+          const idx = state.notes.findIndex((n) => n.id === editingId);
+          if (idx !== -1) {
+            state.notes[idx] = {
+              ...state.notes[idx],
+              date: state.selectedDate,
+              title,
+              category,
+              time,
+              content,
+              updatedAt: Date.now()
+            };
+            if (saveNotes(state.notes)) {
+              resetInlineForm();
+              renderAll();
+              showToast('Catatan diperbarui.');
+            }
+          }
+          return;
+        }
+
+        const created = {
+          id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          date: state.selectedDate,
+          title,
+          category,
+          time,
+          content,
+          createdAt: Date.now()
+        };
+
+        state.notes.push(created);
+        if (saveNotes(state.notes)) {
+          resetInlineForm();
+          renderAll();
+          showToast(`Catatan disimpan pada ${formatReadableDate(created.date)}.`);
+        }
+      });
+
+      dom.modalNoteForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateVal = dom.modalDateInput.value;
+        const titleVal = dom.modalTitleInput.value.trim();
+
+        if (!dateVal || !titleVal) {
+          showToast('Tanggal dan judul catatan wajib diisi.', 'danger');
+          return;
+        }
+
+        const categoryVal = dom.modalCategorySelect.value || 'Lainnya';
+        const timeVal = dom.modalTimeInput.value || '';
+        const contentVal = dom.modalContentTextarea.value.trim();
+        const editingId = dom.modalEditingId.value;
+
+        if (editingId) {
+          const idx = state.notes.findIndex((n) => n.id === editingId);
+          if (idx !== -1) {
+            state.notes[idx] = {
+              ...state.notes[idx],
+              date: dateVal,
+              title: titleVal,
+              category: categoryVal,
+              time: timeVal,
+              content: contentVal,
+              updatedAt: Date.now()
+            };
+            if (saveNotes(state.notes)) {
+              state.selectedDate = dateVal;
+              const dt = parseDateKey(dateVal);
+              state.viewYear = dt.getFullYear();
+              state.viewMonth = dt.getMonth();
+              closeNoteModal();
+              renderAll();
+              showToast('Catatan berhasil diperbarui.');
+            }
+          }
+          return;
+        }
+
+        const newNote = {
+          id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          date: dateVal,
+          title: titleVal,
+          category: categoryVal,
+          time: timeVal,
+          content: contentVal,
+          createdAt: Date.now()
+        };
+
+        state.notes.push(newNote);
+        if (saveNotes(state.notes)) {
+          state.selectedDate = dateVal;
+          const dt = parseDateKey(dateVal);
+          state.viewYear = dt.getFullYear();
+          state.viewMonth = dt.getMonth();
+          closeNoteModal();
+          renderAll();
+          showToast(`Catatan ditambahkan ke ${formatReadableDate(dateVal)}.`);
+        }
+      });
+
+      /* =====================================================================
+         EKSPOR & IMPOR JSON
+         ===================================================================== */
+      dom.exportJsonBtn.addEventListener('click', () => {
+        try {
+          const payload = {
+            app: 'CHRONOS Kalender Catatan',
+            exportedAt: new Date().toISOString(),
+            notes: state.notes
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `chronos-catatan-${getTodayKey()}.json`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(url);
+          showToast('File JSON berhasil diunduh.');
+        } catch (err) {
+          console.error('Gagal mengekspor JSON:', err);
+          showToast('Gagal mengunduh file JSON.', 'danger');
+        }
+      });
+
+      dom.importJsonFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            const incoming = Array.isArray(parsed)
+              ? parsed
+              : Array.isArray(parsed.notes)
+                ? parsed.notes
+                : null;
+
+            if (!incoming) {
+              showToast('Format file JSON tidak dikenali.', 'danger');
+              return;
+            }
+
+            const existingIds = new Set(state.notes.map((n) => n.id));
+            let addedCount = 0;
+
+            for (const item of incoming) {
+              if (!item || typeof item.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+              const title = String(item.title || '').trim();
+              if (!title) continue;
+
+              let candidateId = typeof item.id === 'string' && item.id
+                ? item.id
+                : `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+              if (existingIds.has(candidateId)) {
+                candidateId = `${candidateId}_imp_${Math.random().toString(36).slice(2, 5)}`;
+              }
+              existingIds.add(candidateId);
+
+              state.notes.push({
+                id: candidateId,
+                date: item.date,
+                title,
+                category: CATEGORIES.includes(item.category) ? item.category : 'Lainnya',
+                time: typeof item.time === 'string' ? item.time : '',
+                content: typeof item.content === 'string' ? item.content : '',
+                createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now()
+              });
+              addedCount += 1;
+            }
+
+            if (saveNotes(state.notes)) {
+              renderAll();
+              showToast(`${addedCount} catatan berhasil diimpor.`);
+            }
+          } catch (err) {
+            console.error('Gagal mengimpor JSON:', err);
+            showToast('File JSON tidak valid atau rusak.', 'danger');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      /* =====================================================================
+         EVENT LISTENERS UI
+         ===================================================================== */
+      dom.mobileMenuBtn.addEventListener('click', openMobileSidebar);
+      dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+      dom.brandHomeLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        switchView('calendar');
+      });
+
+      dom.navItems.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchView(btn.dataset.view);
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('[data-back-to-calendar="true"]').forEach((btn) => {
+        btn.addEventListener('click', () => switchView('calendar'));
+      });
+
+      dom.prevMonthBtn.addEventListener('click', () => shiftMonth(-1));
+      dom.nextMonthBtn.addEventListener('click', () => shiftMonth(1));
+      dom.todayNavBtn.addEventListener('click', jumpToToday);
+      dom.quickTodayBtn.addEventListener('click', jumpToToday);
+      dom.sidebarJumpToday.addEventListener('click', jumpToToday);
+
+      dom.topbarNewNoteBtn.addEventListener('click', () => openCreateModal(state.selectedDate));
+      dom.openModalBtn.addEventListener('click', () => openCreateModal(state.selectedDate));
+      dom.sidebarNewNoteBtn.addEventListener('click', () => {
+        switchView('calendar');
+        state.inlineFormCollapsed = false;
+        resetInlineForm();
+        renderAll();
+        dom.inlineTitleInput.focus();
+      });
+
+      dom.toggleInlineFormBtn.addEventListener('click', () => {
+        if (dom.inlineEditingId.value) {
+          resetInlineForm();
+          return;
+        }
+        state.inlineFormCollapsed = !state.inlineFormCollapsed;
+        syncInlineFormState();
+        if (!state.inlineFormCollapsed) {
+          dom.inlineTitleInput.focus();
+        }
+      });
+
+      dom.cancelInlineEditBtn.addEventListener('click', () => {
+        resetInlineForm();
+        showToast('Mode edit dibatalkan.');
+      });
+
+      dom.resetInlineFormBtn.addEventListener('click', resetInlineForm);
+
+      dom.closeModalBtn.addEventListener('click', closeNoteModal);
+      dom.cancelModalBtn.addEventListener('click', closeNoteModal);
+      dom.noteModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === dom.noteModalBackdrop) closeNoteModal();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !dom.noteModalBackdrop.classList.contains('hidden')) {
+          closeNoteModal();
+        }
+      });
+
+      dom.searchNotesInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value || '';
+        dom.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+        renderAll();
+      });
+
+      dom.clearSearchBtn.addEventListener('click', () => {
+        state.searchQuery = '';
+        dom.searchNotesInput.value = '';
+        dom.clearSearchBtn.classList.add('hidden');
+        renderAll();
+      });
+
+      dom.categoryFilterSelect.addEventListener('change', (e) => {
+        state.categoryFilter = e.target.value;
+        renderAll();
+      });
+
+      /* =====================================================================
+         INISIALISASI AWAL
+         ===================================================================== */
+      updateDualClocks();
+      setInterval(updateDualClocks, 15000);
+      renderAll();
+    })();
   </script>
 </body>
 </html>
