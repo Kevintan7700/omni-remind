@@ -1760,7 +1760,7 @@
           <div id="allNotesContainer" class="all-notes-list"></div>
         </section>
 
-        <!-- VIEW 3: KATEGORI -->
+        <!-- VIEW 3: KATEGORI -->s
         <section id="view-categories" class="panel hidden" aria-label="Ringkasan kategori">
           <div class="calendar-header-bar">
             <div class="month-title-group">
@@ -2476,9 +2476,10 @@
             ${dateLink}
           </div>
           <div class="note-actions">
-            <button type="button" class="icon-action-btn" data-edit-id="${escapeHtml(note.id)}">Edit</button>
-            <button type="button" class="icon-action-btn danger" data-delete-id="${escapeHtml(note.id)}">Hapus</button>
-          </div>
+          <button type="button" class="icon-action-btn" data-snooze-id="${escapeHtml(note.id)}">Snooze</button>
+          <button type="button" class="icon-action-btn" data-edit-id="${escapeHtml(note.id)}">Edit</button>
+          <button type="button" class="icon-action-btn danger" data-delete-id="${escapeHtml(note.id)}">Hapus</button>
+        </div>
         </div>
         <h4 class="note-title">${escapeHtml(note.title)}</h4>
         ${contentBlock}
@@ -2486,6 +2487,7 @@
 
       card.querySelector("[data-edit-id]").addEventListener("click", () => openEditModal(note.id));
       card.querySelector("[data-delete-id]").addEventListener("click", () => deleteNoteById(note.id));
+      card.querySelector("[data-snooze-id]").addEventListener("click", () => snoozeNoteById(note.id));
 
       const jumpEl = card.querySelector("[data-jump-date]");
       if (jumpEl) {
@@ -2776,6 +2778,54 @@
         showToast(`Catatan "${target.title}" dihapus.`, "danger");
       }
     }
+
+    async function snoozeNoteById(noteId) {
+  const idx = state.notes.findIndex((n) => n.id === noteId);
+  if (idx === -1) return;
+
+  const target = state.notes[idx];
+  const rawInput = prompt(`Snooze "${target.title}" berapa menit ke depan?`, "10");
+  if (rawInput === null) return;
+
+  const minutes = Number(String(rawInput).trim());
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 1440) {
+    showToast("Masukkan angka menit antara 1 sampai 1440.", "danger");
+    return;
+  }
+
+  const now = new Date();
+  const snoozedDateObj = new Date(now.getTime() + Math.round(minutes) * 60000);
+  const newDateKey = formatDateKey(
+    snoozedDateObj.getFullYear(),
+    snoozedDateObj.getMonth(),
+    snoozedDateObj.getDate()
+  );
+  const newTimeHhMm = `${pad2(snoozedDateObj.getHours())}:${pad2(snoozedDateObj.getMinutes())}`;
+
+  const updatedNote = {
+    ...target,
+    date: newDateKey,
+    time: newTimeHhMm,
+    updatedAt: Date.now()
+  };
+
+  state.notes[idx] = updatedNote;
+  clearReminderSentForNote(updatedNote.id);
+  saveLocalNotes(state.notes);
+  renderAll();
+
+  if (cloudEnabled) {
+    try {
+      await upsertCloudNote(updatedNote);
+      showToast(`Snooze ${minutes} menit → ${newTimeHhMm} (${isoToDmySpace(newDateKey)}).`);
+    } catch (err) {
+      console.error("Gagal update snooze di Firestore:", err);
+      showToast(`Snooze tersimpan lokal, gagal ke Firestore: ${err.message}`, "danger");
+    }
+  } else {
+    showToast(`Snooze ${minutes} menit → ${newTimeHhMm} (${isoToDmySpace(newDateKey)}).`);
+  }
+}
 
     function openCreateModal(presetDateKey) {
       const targetIso = presetDateKey || state.selectedDate || getTodayKey();
