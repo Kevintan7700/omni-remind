@@ -1828,8 +1828,33 @@
         <input type="hidden" id="modalEditingId" value="" />
 
         <div class="field-group">
-          <label for="modalDateInput">Tanggal Catatan *</label>
-          <input id="modalDateInput" class="input-control" type="date" required />
+          <label for="modalDateDisplayInput">Tanggal Catatan (DD MM YYYY) *</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input
+              id="modalDateDisplayInput"
+              class="input-control"
+              type="text"
+              inputmode="numeric"
+              placeholder="DD MM YYYY (contoh: 14 12 2026)"
+              maxlength="10"
+              autocomplete="off"
+              required
+            />
+            <button
+              type="button"
+              id="modalOpenPickerBtn"
+              class="secondary-button"
+              style="height: 36px; padding: 0 11px; flex-shrink: 0;"
+              title="Pilih dari kalender"
+              aria-label="Pilih tanggal dari kalender"
+            >▦</button>
+            <input
+              id="modalDatePicker"
+              type="date"
+              style="position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px;"
+              tabindex="-1"
+            />
+          </div>
         </div>
 
         <div class="field-group">
@@ -1990,6 +2015,35 @@
     function formatReadableDate(dateKey) {
       const dt = parseDateKey(dateKey);
       return `${DAYS_ID[dt.getDay()]}, ${dt.getDate()} ${MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+    }
+
+    function isoToDmySpace(isoDate) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || "").trim());
+      if (!match) return "";
+      return `${match[3]} ${match[2]} ${match[1]}`;
+    }
+
+    function dmySpaceToIso(displayValue) {
+      const parts = String(displayValue || "").trim().split(/[\s\/\-]+/);
+      if (parts.length !== 3) return null;
+
+      const day = Number(parts[0]);
+      const month = Number(parts[1]);
+      const year = Number(parts[2]);
+
+      if (!Number.isInteger(day) || !Number.isInteger(month) || !Number.isInteger(year)) return null;
+      if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+      const check = new Date(year, month - 1, day);
+      if (
+        check.getFullYear() !== year ||
+        check.getMonth() !== month - 1 ||
+        check.getDate() !== day
+      ) {
+        return null;
+      }
+
+      return `${year}-${pad2(month)}-${pad2(day)}`;
     }
 
     function escapeHtml(value) {
@@ -2168,7 +2222,9 @@
       cancelModalBtn: document.getElementById("cancelModalBtn"),
       modalNoteForm: document.getElementById("modalNoteForm"),
       modalEditingId: document.getElementById("modalEditingId"),
-      modalDateInput: document.getElementById("modalDateInput"),
+      modalDateDisplayInput: document.getElementById("modalDateDisplayInput"),
+      modalOpenPickerBtn: document.getElementById("modalOpenPickerBtn"),
+      modalDatePicker: document.getElementById("modalDatePicker"),
       modalTitleInput: document.getElementById("modalTitleInput"),
       modalCategorySelect: document.getElementById("modalCategorySelect"),
       modalTimeInput: document.getElementById("modalTimeInput"),
@@ -2693,10 +2749,12 @@
     }
 
     function openCreateModal(presetDateKey) {
+      const targetIso = presetDateKey || state.selectedDate || todayKey;
       dom.modalEditingId.value = "";
       dom.modalFormTitle.textContent = "Tambah Catatan Baru";
       dom.submitModalNoteBtn.textContent = "Simpan Catatan";
-      dom.modalDateInput.value = presetDateKey || state.selectedDate || todayKey;
+      dom.modalDateDisplayInput.value = isoToDmySpace(targetIso);
+      dom.modalDatePicker.value = targetIso;
       dom.modalTitleInput.value = "";
       dom.modalCategorySelect.value = "Kerjaan";
       dom.modalTimeInput.value = "";
@@ -2709,10 +2767,12 @@
       const note = state.notes.find((n) => n.id === noteId);
       if (!note) return;
 
+      const targetIso = note.date || state.selectedDate;
       dom.modalEditingId.value = note.id;
       dom.modalFormTitle.textContent = "Edit Catatan";
       dom.submitModalNoteBtn.textContent = "Perbarui Catatan";
-      dom.modalDateInput.value = note.date || state.selectedDate;
+      dom.modalDateDisplayInput.value = isoToDmySpace(targetIso);
+      dom.modalDatePicker.value = targetIso;
       dom.modalTitleInput.value = note.title || "";
       dom.modalCategorySelect.value = CATEGORIES.includes(note.category) ? note.category : "Lainnya";
       dom.modalTimeInput.value = note.time || "";
@@ -2725,6 +2785,22 @@
       dom.noteModalBackdrop.classList.add("hidden");
       dom.modalEditingId.value = "";
     }
+
+    dom.modalOpenPickerBtn?.addEventListener("click", () => {
+      const currentIso = dmySpaceToIso(dom.modalDateDisplayInput.value) || state.selectedDate || todayKey;
+      dom.modalDatePicker.value = currentIso;
+      if (typeof dom.modalDatePicker.showPicker === "function") {
+        dom.modalDatePicker.showPicker();
+      } else {
+        dom.modalDatePicker.click();
+      }
+    });
+
+    dom.modalDatePicker?.addEventListener("change", (e) => {
+      if (e.target.value) {
+        dom.modalDateDisplayInput.value = isoToDmySpace(e.target.value);
+      }
+    });
 
     async function persistNoteRecord(noteObj, isUpdate) {
       if (isUpdate) {
@@ -2796,11 +2872,18 @@
 
     dom.modalNoteForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const dateVal = dom.modalDateInput.value;
+      const dateVal = dmySpaceToIso(dom.modalDateDisplayInput.value);
       const titleVal = dom.modalTitleInput.value.trim();
 
-      if (!dateVal || !titleVal) {
-        showToast("Tanggal dan judul catatan wajib diisi.", "danger");
+      if (!dateVal) {
+        showToast("Format tanggal harus DD MM YYYY (contoh: 14 12 2026).", "danger");
+        dom.modalDateDisplayInput.focus();
+        return;
+      }
+
+      if (!titleVal) {
+        showToast("Judul catatan wajib diisi.", "danger");
+        dom.modalTitleInput.focus();
         return;
       }
 
