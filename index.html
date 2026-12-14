@@ -2847,5 +2847,116 @@
       renderAll();
     })();
   </script>
+  <!-- 1. Tambahkan tombol di panel catatan / toolbar (sesuaikan posisi di index.html lu) -->
+<button type="button" class="outline-button" id="tgConfigBtn">TG Config</button>
+<button type="button" class="outline-button" id="testTelegramBtn">Test Telegram</button>
+
+<!-- 2. Tambahkan modal ringan untuk menyimpan Bot Token & Chat ID di localStorage -->
+<div class="modal-backdrop hidden" id="tgModalBackdrop">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="tgModalTitle">
+    <div class="modal-header">
+      <div>
+        <div class="eyebrow">TELEGRAM BOT</div>
+        <h2 id="tgModalTitle">Konfigurasi Telegram</h2>
+      </div>
+      <button type="button" class="close-button" id="closeTgModal" aria-label="Close">×</button>
+    </div>
+    <form id="tgConfigForm">
+      <div class="form-grid">
+        <label class="field full">
+          <span>Bot Token</span>
+          <input id="tgTokenInput" type="password" placeholder="123456789:AA..." autocomplete="off">
+        </label>
+        <label class="field full">
+          <span>Chat ID</span>
+          <input id="tgChatIdInput" type="text" placeholder="Contoh: 987654321" autocomplete="off">
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="outline-button" id="cancelTgModal">Batal</button>
+        <button type="submit" class="primary-button">Simpan</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+  // 3. Logika Test Kirim ke Telegram (menggunakan variabel tanggal terpilih `selectedDate` & catatan `notes` jika sudah ada)
+  const TG_TOKEN_KEY = "chronos_tg_bot_token";
+  const TG_CHAT_KEY = "chronos_tg_chat_id";
+
+  const tgModalBackdrop = document.getElementById("tgModalBackdrop");
+  const tgConfigForm = document.getElementById("tgConfigForm");
+  const tgTokenInput = document.getElementById("tgTokenInput");
+  const tgChatIdInput = document.getElementById("tgChatIdInput");
+
+  function getTgConfig() {
+    return {
+      token: (localStorage.getItem(TG_TOKEN_KEY) || "").trim(),
+      chatId: (localStorage.getItem(TG_CHAT_KEY) || "").trim()
+    };
+  }
+
+  function openTgModal() {
+    const cfg = getTgConfig();
+    tgTokenInput.value = cfg.token;
+    tgChatIdInput.value = cfg.chatId;
+    tgModalBackdrop.classList.remove("hidden");
+  }
+
+  function closeTgModal() {
+    tgModalBackdrop.classList.add("hidden");
+  }
+
+  document.getElementById("tgConfigBtn")?.addEventListener("click", openTgModal);
+  document.getElementById("closeTgModal")?.addEventListener("click", closeTgModal);
+  document.getElementById("cancelTgModal")?.addEventListener("click", closeTgModal);
+
+  tgConfigForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    localStorage.setItem(TG_TOKEN_KEY, tgTokenInput.value.trim());
+    localStorage.setItem(TG_CHAT_KEY, tgChatIdInput.value.trim());
+    closeTgModal();
+    alert("Konfigurasi Telegram tersimpan di browser.");
+  });
+
+  document.getElementById("testTelegramBtn")?.addEventListener("click", async () => {
+    const { token, chatId } = getTgConfig();
+    if (!token || !chatId) {
+      openTgModal();
+      return;
+    }
+
+    const activeDate = typeof selectedDate !== "undefined" ? selectedDate : new Date().toISOString().slice(0, 10);
+    const dayCount = typeof notes !== "undefined" && Array.isArray(notes)
+      ? notes.filter((n) => n.date === activeDate).length
+      : 0;
+
+    const text = [
+      "✅ *CHRONOS Test Notifikasi*",
+      `📅 Tanggal dipilih: *${activeDate}*`,
+      `📝 Jumlah catatan: *${dayCount}*`
+    ].join("\n");
+
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          parse_mode: "Markdown"
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.description || "Gagal mengirim pesan ke Telegram.");
+      }
+      alert("Pesan tes berhasil dikirim ke Telegram.");
+    } catch (err) {
+      alert("Error Telegram: " + err.message);
+    }
+  });
+</script>
 </body>
 </html>
