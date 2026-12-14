@@ -3052,22 +3052,15 @@ function escapeTgMarkdown(value) {
           if (sentMap[sentKey]) continue;
 
           const categoryUpper = escapeTgMarkdown(String(note.category || "Lainnya").toUpperCase());
-          const timeText = escapeTgMarkdown(noteTime || "-");
-          const dateText = escapeTgMarkdown(isoToDmySpace(note.date));
-          const titleText = escapeTgMarkdown((note.title || "").trim());
-          const contentTrimmed = (note.content || "").trim();
-          const titleTrimmed = (note.title || "").trim();
-
-          const noteDetail =
-            contentTrimmed && contentTrimmed !== titleTrimmed
-              ? `${titleText} — ${escapeTgMarkdown(contentTrimmed)}`
-              : titleText;
+          const titleText = escapeTgMarkdown((note.title || "").trim() || "-");
+          const dateText = escapeTgMarkdown(isoToDmySpace(note.date) || "-");
+          const contentText = escapeTgMarkdown((note.content || "").trim() || "-");
 
           const lines = [
             `🔔 *{${categoryUpper}}*`,
-            `*JAM* : \`${timeText}\``,
+            `*JUDUL* : \`${titleText}\``,
             `*TANGGAL* : \`${dateText}\``,
-            `*CATATAN* : \`${noteDetail}\``
+            `*CATATAN* : \`${contentText}\``
           ];
 
           try {
