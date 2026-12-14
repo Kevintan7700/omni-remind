@@ -3051,17 +3051,17 @@ function escapeTgMarkdown(value) {
           const sentKey = `${note.id}__${todayStr}__${noteTime}`;
           if (sentMap[sentKey]) continue;
 
-          const categoryUpper = escapeTgMarkdown(String(note.category || "Lainnya").toUpperCase());
-          const titleText = escapeTgMarkdown((note.title || "").trim() || "-");
-          const dateText = escapeTgMarkdown(isoToDmySpace(note.date) || "-");
-          const contentText = escapeTgMarkdown((note.content || "").trim() || "-");
+      const categoryUpper = escapeTgMarkdown(String(note.category || "Lainnya").toUpperCase());
+      const titleText = escapeTgMarkdown((note.title || "").trim() || "-");
+      const dateText = escapeTgMarkdown(isoToDmySpace(note.date) || "-");
+      const contentText = escapeTgMarkdown((note.content || "").trim() || "-");
 
-          const lines = [
-            `🔔 *{${categoryUpper}}*`,
-            `*JUDUL* : \`${titleText}\``,
-            `*TANGGAL* : \`${dateText}\``,
-            `*CATATAN* : \`${contentText}\``
-          ];
+      const lines = [
+        `🔔 *{${categoryUpper}}*`,
+        `*JUDUL* : *${titleText}*`,
+        `*TANGGAL* : *${dateText}*`,
+        `*CATATAN* : *${contentText}*`
+      ];
 
           try {
             await sendTelegramMessage(token, chatId, lines.join("\n"));
