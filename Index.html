@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>OmniRemind — WIB & Armenia Scheduler</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- IN-APP ALERT BANNER (Muncul saat ada reminder jatuh tempo) -->
+  <div id="alertBanner" class="hidden fixed top-0 inset-x-0 z-50 bg-amber-500 text-slate-950 px-4 py-3 shadow-xl border-b border-amber-600">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-amber-400 animate-bounce">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider opacity-80" id="alertBannerType">REMINDER JATUH TEMPO</p>
+          <p class="font-bold text-sm sm:text-base" id="alertBannerTitle">Judul Reminder</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="bannerAction('done')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Done</button>
+        <button onclick="openSnoozeModal(activeAlertId)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Snooze</button>
+        <button onclick="bannerAction('skip')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-slate-950 text-xs font-semibold">Skip</button>
+        <button onclick="dismissBanner()" class="p-1.5 rounded-lg hover:bg-amber-600/50"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER & DUAL CLOCK -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Sync Status -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/20">
+          <i data-lucide="clock" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight">OmniRemind</h1>
+            <span id="syncBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Local Mode</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Multi-Timezone Scheduler & Telegram Sync</p>
+        </div>
+      </div>
+
+      <!-- Dual Live Clock: WIB & Armenia (12-Hour Format) -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-slate-100 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+        <div class="text-right">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">WIB (Jakarta)</div>
+          <div id="clockWIB" class="font-mono text-xs sm:text-sm font-bold">--:--:-- --</div>
+        </div>
+        <div class="h-6 w-px bg-slate-300 dark:bg-slate-700"></div>
+        <div class="text-left">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">AMT (Armenia)</div>
+          <div id="clockAMT" class="font-mono text-xs sm:text-sm font-bold">--:--:-- --</div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="openAddModal()" class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Tambah</span>
+        </button>
+        <button onclick="openSettingsModal()" title="Settings Firebase & Telegram" class="p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleTheme()" title="Ganti Tema Dark/Light" class="p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+          <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Quick Stats Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <p class="text-xs text-slate-500 dark:text-slate-400">Aktif / Pending</p>
+        <p id="statActive" class="text-xl font-bold mt-0.5">0</p>
+      </div>
+      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <p class="text-xs text-slate-500 dark:text-slate-400">Urgent / High</p>
+        <p id="statUrgent" class="text-xl font-bold text-rose-500 mt-0.5">0</p>
+      </div>
+      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <p class="text-xs text-slate-500 dark:text-slate-400">Tagihan & Recurring</p>
+        <p id="statRecurring" class="text-xl font-bold text-amber-500 mt-0.5">0</p>
+      </div>
+      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <p class="text-xs text-slate-500 dark:text-slate-400">Selesai (Done)</p>
+        <p id="statDone" class="text-xl font-bold text-emerald-500 mt-0.5">0</p>
+      </div>
+    </div>
+
+    <!-- Filter & Search Controls -->
+    <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+          <input type="text" id="searchInput" oninput="renderReminders()" placeholder="Cari judul, catatan, nominal tagihan..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 outline-none" />
+        </div>
+        <div class="flex gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <select id="filterType" onchange="renderReminders()" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            <option value="all">Semua Tipe</option>
+            <option value="schedule">Jadwal Harian/Mingguan</option>
+            <option value="todo">To-Do List</option>
+            <option value="bill">Tagihan / Jatuh Tempo</option>
+            <option value="recurring">Recurring Rule</option>
+          </select>
+          <select id="filterCategory" onchange="renderReminders()" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            <option value="all">Semua Kategori</option>
+            <option value="Kerjaan">Kerjaan</option>
+            <option value="Shift">Shift</option>
+            <option value="Keuangan">Keuangan</option>
+            <option value="Personal">Personal</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+          <select id="filterStatus" onchange="renderReminders()" class="px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            <option value="active">Aktif & Snoozed</option>
+            <option value="all">Semua Status</option>
+            <option value="done">Selesai (Done)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reminder List Container -->
+    <div id="reminderList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <!-- Cards injected by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-14 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800">
+      <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400 mb-3">
+        <i data-lucide="calendar-check" class="w-6 h-6"></i>
+      </div>
+      <h3 class="font-semibold text-sm">Belum ada reminder di filter ini</h3>
+      <p class="text-xs text-slate-500 mt-1">Klik tombol <b>+ Tambah</b> di kanan atas untuk membuat reminder baru.</p>
+    </div>
+
+  </main>
+
+  <!-- MODAL: TAMBAH / EDIT REMINDER -->
+  <div id="formModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="formModalTitle" class="font-bold text-base">Tambah Reminder Baru</h2>
+        <button onclick="closeFormModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="reminderForm" onsubmit="saveReminder(event)" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="editId" />
+        
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Judul Reminder *</label>
+          <input type="text" id="inputTitle" required placeholder="Contoh: Cek mutasi deposit / Bayar tagihan internet" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Tipe Reminder</label>
+            <select id="inputType" onchange="toggleTypeFields()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+              <option value="schedule">Jadwal Harian/Mingguan</option>
+              <option value="todo">To-Do List Tugas</option>
+              <option value="bill">Tagihan / Jatuh Tempo</option>
+              <option value="recurring">Recurring Rule (Berulang)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Kategori</label>
+            <select id="inputCategory" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+              <option value="Kerjaan">Kerjaan</option>
+              <option value="Shift">Shift</option>
+              <option value="Keuangan">Keuangan</option>
+              <option value="Personal">Personal</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Priority Level</label>
+            <select id="inputPriority" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Patokan Zona Waktu</label>
+            <select id="inputTimezone" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+              <option value="Asia/Jakarta">WIB (UTC+7)</option>
+              <option value="Asia/Yerevan">Armenia (UTC+4)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Waktu & Tanggal (Input 12 Jam AM/PM) -->
+        <div class="grid grid-cols-12 gap-2.5">
+          <div class="col-span-5">
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Tanggal</label>
+            <input type="date" id="inputDate" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+          </div>
+          <div class="col-span-4">
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Jam (12H)</label>
+            <div class="flex gap-1">
+              <select id="inputHour" class="w-full px-2 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+                <option value="12">12</option><option value="1">01</option><option value="2">02</option>
+                <option value="3">03</option><option value="4">04</option><option value="5">05</option>
+                <option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                <option value="9">09</option><option value="10">10</option><option value="11">11</option>
+              </select>
+              <select id="inputMinute" class="w-full px-2 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+                <!-- Diisi JS 00-59 -->
+              </select>
+            </div>
+          </div>
+          <div class="col-span-3">
+            <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">AM/PM</label>
+            <select id="inputAmPm" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+              <option value="AM">AM</option>
+              <option value="PM">PM</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Opsi Recurring Rule -->
+        <div id="recurringBox" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Aturan Pengulangan (Recurring)</label>
+          <select id="inputRepeat" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-xs">
+            <option value="none">Sekali Saja (Tidak Berulang)</option>
+            <option value="daily">Setiap Hari (Daily)</option>
+            <option value="weekdays">Senin - Jumat (Weekdays)</option>
+            <option value="weekly">Setiap Minggu (Weekly)</option>
+            <option value="monthly">Setiap Bulan (Monthly - Cocok untuk Tagihan)</option>
+          </select>
+        </div>
+
+        <!-- Field Khusus Tagihan -->
+        <div id="billBox" class="hidden">
+          <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Nominal Tagihan (Opsional)</label>
+          <input type="text" id="inputAmount" placeholder="Contoh: Rp 350.000 / $25" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Catatan / Detail</label>
+          <textarea id="inputNotes" rows="2" placeholder="Catatan tambahan atau link..." class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <label class="flex items-center gap-2 text-xs cursor-pointer">
+            <input type="checkbox" id="inputNotifyTelegram" checked class="rounded text-indigo-600 focus:ring-0" />
+            <span>Kirim Notif ke Telegram saat jatuh tempo</span>
+          </label>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Simpan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOM SNOOZE -->
+  <div id="snoozeModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">Custom Snooze</h3>
+        <button onclick="closeSnoozeModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Pilih cepat atau ketik sendiri berapa menit reminder ini mau ditunda:</p>
+      <div class="grid grid-cols-4 gap-2">
+        <button type="button" onclick="setSnoozeInput(5)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">5m</button>
+        <button type="button" onclick="setSnoozeInput(15)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">15m</button>
+        <button type="button" onclick="setSnoozeInput(30)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">30m</button>
+        <button type="button" onclick="setSnoozeInput(60)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">1 Jam</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="number" id="customSnoozeMinutes" min="1" max="10080" value="10" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none" />
+        <span class="text-xs font-semibold text-slate-500">Menit</span>
+      </div>
+      <button onclick="confirmSnooze()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Tunda Sekarang</button>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS (FIREBASE, TELEGRAM & BACKUP) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="font-bold text-base">Integrasi & Backup Data</h2>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-5 text-sm max-h-[80vh] overflow-y-auto custom-scroll">
+        
+        <!-- Telegram Config -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-xs uppercase tracking-wider text-indigo-500">1. Telegram Bot Integration</h3>
+            <button type="button" onclick="testTelegram()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20">Test Kirim Pesan</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Bot Token</label>
+              <input type="password" id="cfgTgToken" placeholder="123456:ABC-DEF..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Chat ID</label>
+              <input type="text" id="cfgTgChatId" placeholder="-100... atau 12345678" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Firebase Config -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h3 class="font-bold text-xs uppercase tracking-wider text-amber-500">2. Google Firebase Firestore (Sync Lintas Device)</h3>
+          <p class="text-[11px] text-slate-500">Paste objek <code>firebaseConfig</code> dari Firebase Console (Project Settings -> Web App) agar data sinkron antara PC & iOS.</p>
+          <textarea id="cfgFirebaseJson" rows="4" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none"></textarea>
+        </div>
+
+        <!-- Auto-Backup 12 Malam & Manual Export/Import -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h3 class="font-bold text-xs uppercase tracking-wider text-emerald-500">3. Backup & Restore (Auto-Backup 12:00 AM)</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800 p-3 rounded-xl">
+            <div>
+              <p class="text-xs font-semibold">Auto-Backup Setiap 12:00 AM</p>
+              <p class="text-[11px] text-slate-500">Otomatis simpan JSON & kirim file ke Telegram saat tengah malam</p>
+            </div>
+            <select id="cfgBackupTz" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+              <option value="Asia/Jakarta">Jam 12 Malam WIB</option>
+              <option value="Asia/Yerevan">Jam 12 Malam Armenia</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="exportJSON(false)" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export JSON
+            </button>
+            <button type="button" onclick="exportJSON(true)" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600/25 text-xs font-semibold">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> Backup ke Telegram
+            </button>
+            <label class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600/15 text-indigo-500 hover:bg-indigo-600/25 text-xs font-semibold cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import JSON
+              <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Tutup</button>
+          <button type="button" onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Simpan Pengaturan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDKs (Mudah dijalankan langsung di HTML / GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    // ================= STATE & STORAGE =================
+    let reminders = JSON.parse(localStorage.getItem('omni_reminders') || '[]');
+    let settings = JSON.parse(localStorage.getItem('omni_settings') || JSON.stringify({
+      tgToken: '',
+      tgChatId: '',
+      firebaseConfig: '',
+      backupTz: 'Asia/Jakarta',
+      lastAutoBackupDate: ''
+    }));
+
+    let db = null;
+    let unsubscribeFirestore = null;
+    let snoozeTargetId = null;
+    let activeAlertId = null;
+
+    // ================= INIT =================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Populate minute dropdown (00 - 59)
+      const minSelect = document.getElementById('inputMinute');
+      for (let i = 0; i < 60; i++) {
+        const val = String(i).padStart(2, '0');
+        minSelect.innerHTML += `<option value="${val}">${val}</option>`;
+      }
+
+      // Theme Init
+      const savedTheme = localStorage.getItem('omni_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      updateThemeIcon();
+
+      // Init Firebase if configured
+      initFirebase();
+
+      // Start Live Clocks & Scheduler Loop
+      updateDualClocks();
+      setInterval(() => {
+        updateDualClocks();
+        checkDueReminders();
+        checkMidnightAutoBackup();
+      }, 1000);
+
+      renderReminders();
+      lucide.createIcons();
+    });
+
+    // ================= DUAL CLOCK & TIMEZONE HELPER =================
+    function format12Hour(dateObj, timeZone, withSeconds = false) {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(withSeconds ? { second: '2-digit' } : {}),
+        hour12: true
+      }).format(dateObj);
+    }
+
+    function formatDateShort(dateObj, timeZone) {
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone,
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }).format(dateObj);
+    }
+
+    function updateDualClocks() {
+      const now = new Date();
+      document.getElementById('clockWIB').textContent = format12Hour(now, 'Asia/Jakarta', true);
+      document.getElementById('clockAMT').textContent = format12Hour(now, 'Asia/Yerevan', true);
+    }
+
+    // Konversi input form (Tanggal + 12H + Timezone pilihan) menjadi Unix Timestamp (ms)
+    function buildTimestampFromInput(dateStr, hour12, minuteStr, ampm, timeZone) {
+      let h = parseInt(hour12, 10);
+      if (ampm === 'PM' && h !== 12) h += 12;
+      if (ampm === 'AM' && h === 12) h = 0;
+      const offset = timeZone === 'Asia/Jakarta' ? '+07:00' : '+04:00';
+      const iso = `${dateStr}T${String(h).padStart(2, '0')}:${minuteStr}:00${offset}`;
+      return new Date(iso).getTime();
+    }
+
+    // ================= FIREBASE REAL-TIME SYNC =================
+    function initFirebase() {
+      const badge = document.getElementById('syncBadge');
+      if (!settings.firebaseConfig) {
+        badge.textContent = 'Local Storage';
+        return;
+      }
+      try {
+        const config = typeof settings.firebaseConfig === 'string'
+          ? JSON.parse(settings.firebaseConfig)
+          : settings.firebaseConfig;
+
+        if (!firebase.apps.length) {
+          firebase.initializeApp(config);
+        }
+        db = firebase.firestore();
+
+        if (unsubscribeFirestore) unsubscribeFirestore();
+        unsubscribeFirestore = db.collection('reminders').onSnapshot((snapshot) => {
+          const cloudData = [];
+          snapshot.forEach(doc => cloudData.push({ id: doc.id, ...doc.data() }));
+          reminders = cloudData;
+          localStorage.setItem('omni_reminders', JSON.stringify(reminders));
+          renderReminders();
+          badge.textContent = 'Firebase Synced';
+          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500';
+        }, (err) => {
+          console.error('Firestore Error:', err);
+          badge.textContent = 'Sync Error';
+          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500';
+        });
+      } catch (e) {
+        console.error('Invalid Firebase Config:', e);
+        badge.textContent = 'Config Invalid';
+      }
+    }
+
+    async function persistItem(item) {
+      const idx = reminders.findIndex(r => r.id === item.id);
+      if (idx > -1) reminders[idx] = item;
+      else reminders.push(item);
+      localStorage.setItem('omni_reminders', JSON.stringify(reminders));
+      renderReminders();
+
+      if (db) {
+        await db.collection('reminders').doc(item.id).set(item);
+      }
+    }
+
+    async function removeItem(id) {
+      if (!confirm('Hapus reminder ini?')) return;
+      reminders = reminders.filter(r => r.id !== id);
+      localStorage.setItem('omni_reminders', JSON.stringify(reminders));
+      renderReminders();
+
+      if (db) {
+        await db.collection('reminders').doc(id).delete();
+      }
+    }
+
+    // ================= CRUD & QUICK ACTIONS =================
+    function openAddModal(editItem = null) {
+      document.getElementById('reminderForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('formModalTitle').textContent = editItem ? 'Edit Reminder' : 'Tambah Reminder Baru';
+
+      if (editItem) {
+        document.getElementById('editId').value = editItem.id;
+        document.getElementById('inputTitle').value = editItem.title;
+        document.getElementById('inputType').value = editItem.type;
+        document.getElementById('inputCategory').value = editItem.category;
+        document.getElementById('inputPriority').value = editItem.priority;
+        document.getElementById('inputTimezone').value = editItem.timezone || 'Asia/Jakarta';
+        document.getElementById('inputRepeat').value = editItem.repeat || 'none';
+        document.getElementById('inputAmount').value = editItem.amount || '';
+        document.getElementById('inputNotes').value = editItem.notes || '';
+        document.getElementById('inputNotifyTelegram').checked = editItem.notifyTelegram !== false;
+
+        // Parse dueAt back to selected timezone fields
+        const d = new Date(editItem.dueAt);
+        const tz = editItem.timezone || 'Asia/Jakarta';
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: 'numeric', minute: '2-digit', hour12: true
+        }).formatToParts(d);
+        const getP = (t) => parts.find(p => p.type === t)?.value;
+        document.getElementById('inputDate').value = `${getP('year')}-${getP('month')}-${getP('day')}`;
+        document.getElementById('inputHour').value = getP('hour');
+        document.getElementById('inputMinute').value = getP('minute');
+        document.getElementById('inputAmPm').value = getP('dayPeriod');
+      } else {
+        // Default hari ini
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+        document.getElementById('inputDate').value = today;
+      }
+
+      toggleTypeFields();
+      document.getElementById('formModal').classList.remove('hidden');
+    }
+
+    function closeFormModal() {
+      document.getElementById('formModal').classList.add('hidden');
+    }
+
+    function toggleTypeFields() {
+      const type = document.getElementById('inputType').value;
+      document.getElementById('billBox').classList.toggle('hidden', type !== 'bill');
+      if (type === 'bill' && document.getElementById('inputRepeat').value === 'none') {
+        document.getElementById('inputRepeat').value = 'monthly';
+      }
+      if (type === 'recurring' && document.getElementById('inputRepeat').value === 'none') {
+        document.getElementById('inputRepeat').value = 'daily';
+      }
+    }
+
+    async function saveReminder(e) {
+      e.preventDefault();
+      const id = document.getElementById('editId').value || 'rem_' + Date.now();
+      const tz = document.getElementById('inputTimezone').value;
+      const dueAt = buildTimestampFromInput(
+        document.getElementById('inputDate').value,
+        document.getElementById('inputHour').value,
+        document.getElementById('inputMinute').value,
+        document.getElementById('inputAmPm').value,
+        tz
+      );
+
+      const item = {
+        id,
+        title: document.getElementById('inputTitle').value.trim(),
+        type: document.getElementById('inputType').value,
+        category: document.getElementById('inputCategory').value,
+        priority: document.getElementById('inputPriority').value,
+        timezone: tz,
+        dueAt,
+        repeat: document.getElementById('inputRepeat').value,
+        amount: document.getElementById('inputAmount').value.trim(),
+        notes: document.getElementById('inputNotes').value.trim(),
+        notifyTelegram: document.getElementById('inputNotifyTelegram').checked,
+        status: 'active',
+        notifiedAt: null,
+        updatedAt: Date.now()
+      };
+
+      await persistItem(item);
+      closeFormModal();
+    }
+
+    function getNextOccurrence(currentDueMs, repeatRule) {
+      const d = new Date(currentDueMs);
+      if (repeatRule === 'daily') d.setDate(d.getDate() + 1);
+      else if (repeatRule === 'weekdays') {
+        do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+      }
+      else if (repeatRule === 'weekly') d.setDate(d.getDate() + 7);
+      else if (repeatRule === 'monthly') d.setMonth(d.getMonth() + 1);
+      return d.getTime();
+    }
+
+    async function markDoneOrSkip(id, actionType) {
+      const item = reminders.find(r => r.id === id);
+      if (!item) return;
+
+      if (item.repeat && item.repeat !== 'none') {
+        // Jika recurring, otomatis majukan ke jadwal berikutnya
+        item.dueAt = getNextOccurrence(item.dueAt, item.repeat);
+        item.status = 'active';
+        item.notifiedAt = null;
+      } else {
+        item.status = actionType === 'done' ? 'done' : 'skipped';
+      }
+      item.updatedAt = Date.now();
+      await persistItem(item);
+      if (activeAlertId === id) dismissBanner();
+    }
+
+    // ================= CUSTOM SNOOZE =================
+    function openSnoozeModal(id) {
+      snoozeTargetId = id;
+      document.getElementById('snoozeModal').classList.remove('hidden');
+    }
+    function closeSnoozeModal() {
+      document.getElementById('snoozeModal').classList.add('hidden');
+    }
+    function setSnoozeInput(mins) {
+      document.getElementById('customSnoozeMinutes').value = mins;
+    }
+    async function confirmSnooze() {
+      const mins = parseInt(document.getElementById('customSnoozeMinutes').value, 10);
+      if (!mins || mins < 1 || !snoozeTargetId) return;
+      const item = reminders.find(r => r.id === snoozeTargetId);
+      if (item) {
+        item.dueAt = Date.now() + mins * 60 * 1000;
+        item.status = 'snoozed';
+        item.notifiedAt = null;
+        item.updatedAt = Date.now();
+        await persistItem(item);
+      }
+      if (activeAlertId === snoozeTargetId) dismissBanner();
+      closeSnoozeModal();
+    }
+
+    // ================= SCHEDULER & TELEGRAM NOTIFICATION =================
+    async function sendTelegramMessage(text) {
+      if (!settings.tgToken || !settings.tgChatId) return false;
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${settings.tgToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: settings.tgChatId,
+            text,
+            parse_mode: 'HTML'
+          })
+        });
+        return res.ok;
+      } catch (e) {
+        console.error('Telegram Send Error:', e);
+        return false;
+      }
+    }
+
+    async function checkDueReminders() {
+      const now = Date.now();
+      for (const item of reminders) {
+        if ((item.status === 'active' || item.status === 'snoozed') && item.dueAt <= now && !item.notifiedAt) {
+          item.notifiedAt = now;
+          await persistItem(item);
+
+          // 1. Tampilkan In-App Banner
+          activeAlertId = item.id;
+          document.getElementById('alertBannerType').textContent = `${item.category} • ${item.priority.toUpperCase()}`;
+          document.getElementById('alertBannerTitle').textContent = item.title;
+          document.getElementById('alertBanner').classList.remove('hidden');
+
+          // 2. Kirim ke Telegram Bot
+          if (item.notifyTelegram !== false) {
+            const wibStr = `${formatDateShort(new Date(item.dueAt), 'Asia/Jakarta')} ${format12Hour(new Date(item.dueAt), 'Asia/Jakarta')}`;
+            const amtStr = `${formatDateShort(new Date(item.dueAt), 'Asia/Yerevan')} ${format12Hour(new Date(item.dueAt), 'Asia/Yerevan')}`;
+            const msg = `🔔 <b>REMINDER: ${item.title}</b>\n`
+              + `📂 Kategori: <b>${item.category}</b> | Priority: <b>${item.priority.toUpperCase()}</b>\n`
+              + (item.amount ? `💰 Nominal: <b>${item.amount}</b>\n` : '')
+              + `🇮🇩 WIB: <code>${wibStr}</code>\n`
+              + `🇦🇲 AMT: <code>${amtStr}</code>\n`
+              + (item.notes ? `📝 ${item.notes}` : '');
+            sendTelegramMessage(msg);
+          }
+        }
+      }
+    }
+
+    function bannerAction(act) {
+      if (!activeAlertId) return;
+      markDoneOrSkip(activeAlertId, act);
+    }
+    function dismissBanner() {
+      document.getElementById('alertBanner').classList.add('hidden');
+      activeAlertId = null;
+    }
+
+    // ================= BACKUP & RESTORE (AUTO 12:00 AM + MANUAL) =================
+    async function checkMidnightAutoBackup() {
+      const now = new Date();
+      const tz = settings.backupTz || 'Asia/Jakarta';
+      const timeStr = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false
+      }).format(now);
+      const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now);
+
+      // Tepat jam 00:00 dan belum backup hari ini
+      if (timeStr === '00:00' && settings.lastAutoBackupDate !== todayKey) {
+        settings.lastAutoBackupDate = todayKey;
+        localStorage.setItem('omni_settings', JSON.stringify(settings));
+        await exportJSON(true, true);
+      }
+    }
+
+    async function exportJSON(sendToTelegram = false, isAuto = false) {
+      const payload = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        source: 'OmniRemind',
+        reminders
+      }, null, 2);
+
+      const fileName = `omniremind-backup-${new Date().toISOString().slice(0, 10)}.json`;
+
+      if (!sendToTelegram) {
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      if (!settings.tgToken || !settings.tgChatId) {
+        if (!isAuto) alert('Isi dulu Bot Token & Chat ID di Settings!');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('chat_id', settings.tgChatId);
+      formData.append('caption', isAuto ? '🕛 Auto-Backup Harian (12:00 AM)' : '💾 Manual Backup JSON OmniRemind');
+      formData.append('document', new Blob([payload], { type: 'application/json' }), fileName);
+
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${settings.tgToken}/sendDocument`, {
+          method: 'POST',
+          body: formData
+        });
+        if (!isAuto) alert(res.ok ? 'Backup JSON berhasil dikirim ke Telegram!' : 'Gagal mengirim backup ke Telegram.');
+      } catch (e) {
+        if (!isAuto) alert('Error koneksi Telegram: ' + e.message);
+      }
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.reminders;
+          if (!Array.isArray(list)) throw new Error('Format JSON tidak valid');
+          for (const item of list) {
+            await persistItem(item);
+          }
+          alert(`Berhasil restore ${list.length} reminder!`);
+        } catch (err) {
+          alert('Gagal import JSON: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ================= RENDER UI =================
+    function renderReminders() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const fType = document.getElementById('filterType').value;
+      const fCat = document.getElementById('filterCategory').value;
+      const fStatus = document.getElementById('filterStatus').value;
+
+      // Update Stats
+      const activeList = reminders.filter(r => r.status === 'active' || r.status === 'snoozed');
+      document.getElementById('statActive').textContent = activeList.length;
+      document.getElementById('statUrgent').textContent = activeList.filter(r => r.priority === 'urgent' || r.priority === 'high').length;
+      document.getElementById('statRecurring').textContent = activeList.filter(r => r.type === 'bill' || (r.repeat && r.repeat !== 'none')).length;
+      document.getElementById('statDone').textContent = reminders.filter(r => r.status === 'done').length;
+
+      // Filter & Sort by Due Date
+      const filtered = reminders
+        .filter(r => {
+          if (fStatus === 'active' && (r.status === 'done' || r.status === 'skipped')) return false;
+          if (fStatus === 'done' && r.status !== 'done') return false;
+          if (fType !== 'all' && r.type !== fType) return false;
+          if (fCat !== 'all' && r.category !== fCat) return false;
+          if (search && !`${r.title} ${r.notes} ${r.amount}`.toLowerCase().includes(search)) return false;
+          return true;
+        })
+        .sort((a, b) => a.dueAt - b.dueAt);
+
+      const container = document.getElementById('reminderList');
+      const empty = document.getElementById('emptyState');
+
+      if (!filtered.length) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const priorityBadge = {
+        low: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        medium: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+        high: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        urgent: 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+      };
+
+      const typeLabel = {
+        schedule: 'Jadwal',
+        todo: 'To-Do',
+        bill: 'Tagihan',
+        recurring: 'Recurring'
+      };
+
+      container.innerHTML = filtered.map(r => {
+        const d = new Date(r.dueAt);
+        const isOverdue = (r.status === 'active' || r.status === 'snoozed') && r.dueAt < Date.now();
+        const wibTime = `${formatDateShort(d, 'Asia/Jakarta')} • ${format12Hour(d, 'Asia/Jakarta')}`;
+        const amtTime = `${formatDateShort(d, 'Asia/Yerevan')} • ${format12Hour(d, 'Asia/Yerevan')}`;
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border ${isOverdue ? 'border-rose-500/60' : 'border-slate-200 dark:border-slate-800'} flex flex-col justify-between gap-3 transition hover:shadow-md">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${priorityBadge[r.priority] || priorityBadge.medium}">${r.priority}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">${r.category}</span>
+                  <span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">${typeLabel[r.type] || r.type}</span>
+                  ${r.repeat && r.repeat !== 'none' ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-500">↻ ${r.repeat}</span>` : ''}
+                  ${r.status === 'snoozed' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-500">Snoozed</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick='openAddModal(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="edit-2" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="removeItem('${r.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="font-bold text-sm sm:text-base ${r.status === 'done' ? 'line-through opacity-50' : ''}">${r.title}</h3>
+                ${r.amount ? `<p class="text-xs font-bold text-emerald-500 mt-0.5">Tagihan: ${r.amount}</p>` : ''}
+                ${r.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${r.notes}</p>` : ''}
+              </div>
+
+              <!-- Dual Time Display -->
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+                  <div class="text-[10px] font-semibold text-indigo-500">🇮🇩 WIB</div>
+                  <div class="text-[11px] font-mono font-semibold">${wibTime}</div>
+                </div>
+                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+                  <div class="text-[10px] font-semibold text-emerald-500">🇦🇲 Armenia</div>
+                  <div class="text-[11px] font-mono font-semibold">${amtTime}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            ${r.status !== 'done' ? `
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button onclick="markDoneOrSkip('${r.id}', 'done')" class="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Done</button>
+                <button onclick="openSnoozeModal('${r.id}')" class="flex-1 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-xs font-semibold transition">Snooze</button>
+                <button onclick="markDoneOrSkip('${r.id}', 'skip')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 text-xs font-semibold transition">Skip</button>
+              </div>
+            ` : `
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs text-emerald-500 font-semibold">
+                <span>✓ Selesai</span>
+                <button onclick="markDoneOrSkip('${r.id}', 'active')" class="text-slate-400 hover:underline text-[11px]">Aktifkan Lagi</button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // ================= SETTINGS & THEME =================
+    function openSettingsModal() {
+      document.getElementById('cfgTgToken').value = settings.tgToken || '';
+      document.getElementById('cfgTgChatId').value = settings.tgChatId || '';
+      document.getElementById('cfgFirebaseJson').value = settings.firebaseConfig || '';
+      document.getElementById('cfgBackupTz').value = settings.backupTz || 'Asia/Jakarta';
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+    function saveSettings() {
+      settings.tgToken = document.getElementById('cfgTgToken').value.trim();
+      settings.tgChatId = document.getElementById('cfgTgChatId').value.trim();
+      settings.firebaseConfig = document.getElementById('cfgFirebaseJson').value.trim();
+      settings.backupTz = document.getElementById('cfgBackupTz').value;
+      localStorage.setItem('omni_settings', JSON.stringify(settings));
+      initFirebase();
+      closeSettingsModal();
+      alert('Pengaturan tersimpan!');
+    }
+    async function testTelegram() {
+      settings.tgToken = document.getElementById('cfgTgToken').value.trim();
+      settings.tgChatId = document.getElementById('cfgTgChatId').value.trim();
+      const ok = await sendTelegramMessage('✅ <b>OmniRemind Connected!</b>\nNotifikasi Telegram & Auto-Backup sudah siap.');
+      alert(ok ? 'Pesan test terkirim ke Telegram!' : 'Gagal kirim! Cek Bot Token & Chat ID.');
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('omni_theme', isDark ? 'dark' : 'light');
+      updateThemeIcon();
+    }
+    function updateThemeIcon() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('themeIcon');
+      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
