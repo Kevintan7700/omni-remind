@@ -61,7 +61,6 @@
       display: none !important;
     }
 
-    /* Scrollbar halus bertema gelap */
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -277,6 +276,11 @@
       margin-left: auto;
       box-shadow: 0 0 9px rgba(123, 181, 154, 0.55);
       flex-shrink: 0;
+    }
+
+    .live-dot.cloud {
+      background: var(--gold2);
+      box-shadow: 0 0 9px rgba(226, 194, 125, 0.65);
     }
 
     .profile {
@@ -1502,19 +1506,19 @@
         <div class="storage-card">
           <div class="storage-icon">✦</div>
           <div>
-            <strong>Penyimpanan Lokal</strong>
-            <small id="storageStatusText">Otomatis tersimpan di browser</small>
+            <strong id="storageModeTitle">Firestore Cloud + Lokal</strong>
+            <small id="storageStatusText">Menyinkronkan catatan...</small>
           </div>
-          <span class="live-dot" title="Aktif"></span>
+          <span id="storageLiveDot" class="live-dot" title="Aktif"></span>
         </div>
 
         <div class="profile">
           <div class="avatar">C</div>
           <div>
             <strong>Ruang Catatan</strong>
-            <small>Mode Kalender Harian</small>
+            <small id="syncBadgeSubtext">Mode Kalender Harian</small>
           </div>
-          <span class="profile-tag">LOKAL</span>
+          <span id="syncModeTag" class="profile-tag">CLOUD</span>
         </div>
       </div>
     </aside>
@@ -1550,6 +1554,7 @@
             <p class="subheading">Klik tanggal mana saja di kalender untuk mengecek apakah ada catatan atau menambahkan catatan baru.</p>
           </div>
           <div class="calendar-controls">
+            <button id="refreshCloudBtn" class="secondary-button" type="button" title="Muat ulang dari Firestore">↻ Sync Cloud</button>
             <button id="quickTodayBtn" class="outline-gold-button" type="button">Hari Ini</button>
             <button id="openModalBtn" class="primary-button" type="button"><span>＋</span> Tambah Catatan</button>
           </div>
@@ -1789,7 +1794,7 @@
 
             <div class="io-box">
               <h3>Impor dari File JSON</h3>
-              <p>Pilih file `.json` hasil ekspor sebelumnya untuk menggabungkan catatan ke penyimpanan lokal.</p>
+              <p>Pilih file `.json` hasil ekspor sebelumnya untuk menggabungkan catatan ke penyimpanan lokal &amp; cloud.</p>
               <div class="form-actions" style="justify-content: flex-start;">
                 <label class="secondary-button" for="importJsonFile">
                   Pilih File JSON
@@ -1802,7 +1807,7 @@
 
         <footer class="footer">
           <span>CHRONOS <b>•</b> KALENDER CATATAN INTERAKTIF</span>
-          <span id="footerStorageMeta">Tersimpan lokal di perangkat ini</span>
+          <span id="footerStorageMeta">Tersimpan lokal &amp; cloud</span>
         </footer>
       </main>
     </div>
@@ -1894,7 +1899,7 @@
 
         <div class="field-group">
           <label for="tgChatIdInput">Chat ID</label>
-          <input id="tgChatIdInput" class="input-control" type="text" placeholder="Contoh: 987654321" autocomplete="off" />
+          <input id="tgChatIdInput" class="input-control" type="text" placeholder="Contoh: 5949943622" autocomplete="off" />
         </div>
 
         <div class="form-actions">
@@ -1908,1105 +1913,1215 @@
   <!-- Wadah Toast Notifikasi -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script>
-    (function () {
-      'use strict';
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      getDocs,
+      doc,
+      setDoc,
+      deleteDoc
+    } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js";
 
-      /* =====================================================================
-         KONFIGURASI & UTILITAS TANGGAL / PENYIMPANAN
-         ===================================================================== */
-      const STORAGE_KEY = 'chronos_kalender_catatan_v1';
-      const TG_TOKEN_KEY = 'chronos_tg_bot_token';
-      const TG_CHAT_KEY = 'chronos_tg_chat_id';
-      const CATEGORIES = ['Kerjaan', 'Pribadi', 'Penting', 'Belajar', 'Lainnya'];
+    /* =====================================================================
+       KONFIGURASI FIREBASE FIRESTORE (ISI SESUAI PROYEK FIREBASE LU)
+       ===================================================================== */
+    const FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
 
-      const MONTHS_ID = [
-        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-      ];
+    const FIRESTORE_COLLECTION = "chronos_notes";
+    const STORAGE_KEY = "chronos_kalender_catatan_v1";
+    const TG_TOKEN_KEY = "chronos_tg_bot_token";
+    const TG_CHAT_KEY = "chronos_tg_chat_id";
+    const CATEGORIES = ["Kerjaan", "Pribadi", "Penting", "Belajar", "Lainnya"];
 
-      const DAYS_ID = [
-        'Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'
-      ];
+    const MONTHS_ID = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
 
-      function pad2(n) {
-        return String(n).padStart(2, '0');
+    const DAYS_ID = [
+      "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"
+    ];
+
+    let db = null;
+    let cloudEnabled = false;
+
+    if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId) {
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        db = getFirestore(app);
+        cloudEnabled = true;
+      } catch (err) {
+        console.error("Gagal inisialisasi Firebase:", err);
+        cloudEnabled = false;
       }
+    }
 
-      function formatDateKey(year, monthIndex, day) {
-        return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
-      }
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
 
-      function getTodayKey() {
+    function formatDateKey(year, monthIndex, day) {
+      return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      return formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function parseDateKey(dateKey) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ""))) {
         const now = new Date();
-        return formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
       }
+      const [y, m, d] = dateKey.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
 
-      function parseDateKey(dateKey) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) {
-          const now = new Date();
-          return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        }
-        const [y, m, d] = dateKey.split('-').map(Number);
-        return new Date(y, m - 1, d);
+    function formatReadableDate(dateKey) {
+      const dt = parseDateKey(dateKey);
+      return `${DAYS_ID[dt.getDay()]}, ${dt.getDate()} ${MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(message, variant) {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+
+      const el = document.createElement("div");
+      el.className = `toast-item${variant === "danger" ? " danger" : ""}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(6px)";
+        el.style.transition = "opacity 0.2s ease, transform 0.2s ease";
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    function loadLocalNotes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter((item) => item && typeof item.id === "string" && typeof item.date === "string");
+      } catch (err) {
+        console.error("Gagal memuat catatan dari localStorage:", err);
+        return [];
       }
+    }
 
-      function formatReadableDate(dateKey) {
-        const dt = parseDateKey(dateKey);
-        return `${DAYS_ID[dt.getDay()]}, ${dt.getDate()} ${MONTHS_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+    function saveLocalNotes(notes) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        return true;
+      } catch (err) {
+        console.error("Gagal menyimpan catatan ke localStorage:", err);
+        return false;
       }
+    }
 
-      function escapeHtml(value) {
-        return String(value ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function showToast(message, variant) {
-        const container = document.getElementById('toastContainer');
-        if (!container) return;
-
-        const el = document.createElement('div');
-        el.className = `toast-item${variant === 'danger' ? ' danger' : ''}`;
-        el.innerHTML = `<span>${escapeHtml(message)}</span>`;
-        container.appendChild(el);
-
-        setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transform = 'translateY(6px)';
-          el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
-          setTimeout(() => el.remove(), 220);
-        }, 2800);
-      }
-
-      function loadNotes() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return [];
-          const parsed = JSON.parse(raw);
-          if (!Array.isArray(parsed)) return [];
-          return parsed.filter((item) => item && typeof item.id === 'string' && typeof item.date === 'string');
-        } catch (err) {
-          console.error('Gagal memuat catatan dari localStorage:', err);
-          showToast('Gagal memuat data dari localStorage.', 'danger');
-          return [];
-        }
-      }
-
-      function saveNotes(notes) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-          return true;
-        } catch (err) {
-          console.error('Gagal menyimpan catatan ke localStorage:', err);
-          showToast('Penyimpanan browser penuh atau tidak tersedia.', 'danger');
-          return false;
-        }
-      }
-
-      /* =====================================================================
-         STATE APLIKASI & REFERENSI DOM
-         ===================================================================== */
-      const todayKey = getTodayKey();
-      const todayObj = parseDateKey(todayKey);
-
-      const state = {
-        activeView: 'calendar',
-        viewYear: todayObj.getFullYear(),
-        viewMonth: todayObj.getMonth(),
-        selectedDate: todayKey,
-        searchQuery: '',
-        categoryFilter: 'all',
-        inlineFormCollapsed: false,
-        notes: loadNotes()
-      };
-
-      const dom = {
-        sidebar: document.getElementById('sidebar'),
-        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
-        mobileMenuBtn: document.getElementById('mobileMenuBtn'),
-        brandHomeLink: document.getElementById('brandHomeLink'),
-        navItems: Array.from(document.querySelectorAll('.nav-item[data-view]')),
-        navTotalNotes: document.getElementById('navTotalNotes'),
-        breadcrumbView: document.getElementById('breadcrumbView'),
-        armClockText: document.getElementById('armClockText'),
-        wibClockText: document.getElementById('wibClockText'),
-        statAllNotes: document.getElementById('statAllNotes'),
-        statMonthNotes: document.getElementById('statMonthNotes'),
-        statActiveDays: document.getElementById('statActiveDays'),
-        statSelectedDayCount: document.getElementById('statSelectedDayCount'),
-        viewCalendar: document.getElementById('view-calendar'),
-        viewAllNotes: document.getElementById('view-all-notes'),
-        viewCategories: document.getElementById('view-categories'),
-        viewIo: document.getElementById('view-io'),
-        monthTitle: document.getElementById('monthTitle'),
-        monthSubtitle: document.getElementById('monthSubtitle'),
-        calendarDaysGrid: document.getElementById('calendarDaysGrid'),
-        prevMonthBtn: document.getElementById('prevMonthBtn'),
-        nextMonthBtn: document.getElementById('nextMonthBtn'),
-        todayNavBtn: document.getElementById('todayNavBtn'),
-        quickTodayBtn: document.getElementById('quickTodayBtn'),
-        sidebarJumpToday: document.getElementById('sidebarJumpToday'),
-        sidebarNewNoteBtn: document.getElementById('sidebarNewNoteBtn'),
-        topbarNewNoteBtn: document.getElementById('topbarNewNoteBtn'),
-        openModalBtn: document.getElementById('openModalBtn'),
-        searchNotesInput: document.getElementById('searchNotesInput'),
-        clearSearchBtn: document.getElementById('clearSearchBtn'),
-        categoryFilterSelect: document.getElementById('categoryFilterSelect'),
-        selectedDateHeading: document.getElementById('selectedDateHeading'),
-        selectedDateMeta: document.getElementById('selectedDateMeta'),
-        toggleInlineFormBtn: document.getElementById('toggleInlineFormBtn'),
-        dateStatusBanner: document.getElementById('dateStatusBanner'),
-        dateStatusText: document.getElementById('dateStatusText'),
-        inlineNoteForm: document.getElementById('inlineNoteForm'),
-        inlineEditingId: document.getElementById('inlineEditingId'),
-        inlineFormTitle: document.getElementById('inlineFormTitle'),
-        cancelInlineEditBtn: document.getElementById('cancelInlineEditBtn'),
-        resetInlineFormBtn: document.getElementById('resetInlineFormBtn'),
-        saveInlineNoteBtn: document.getElementById('saveInlineNoteBtn'),
-        inlineTitleInput: document.getElementById('inlineTitleInput'),
-        inlineCategorySelect: document.getElementById('inlineCategorySelect'),
-        inlineTimeInput: document.getElementById('inlineTimeInput'),
-        inlineContentTextarea: document.getElementById('inlineContentTextarea'),
-        selectedDayNotesHeading: document.getElementById('selectedDayNotesHeading'),
-        selectedDayCountLabel: document.getElementById('selectedDayCountLabel'),
-        selectedDateNotesList: document.getElementById('selectedDateNotesList'),
-        allNotesContainer: document.getElementById('allNotesContainer'),
-        categoriesGridContainer: document.getElementById('categoriesGridContainer'),
-        exportJsonBtn: document.getElementById('exportJsonBtn'),
-        importJsonFile: document.getElementById('importJsonFile'),
-        storageStatusText: document.getElementById('storageStatusText'),
-        footerStorageMeta: document.getElementById('footerStorageMeta'),
-        noteModalBackdrop: document.getElementById('noteModalBackdrop'),
-        modalFormTitle: document.getElementById('modalFormTitle'),
-        closeModalBtn: document.getElementById('closeModalBtn'),
-        cancelModalBtn: document.getElementById('cancelModalBtn'),
-        modalNoteForm: document.getElementById('modalNoteForm'),
-        modalEditingId: document.getElementById('modalEditingId'),
-        modalDateInput: document.getElementById('modalDateInput'),
-        modalTitleInput: document.getElementById('modalTitleInput'),
-        modalCategorySelect: document.getElementById('modalCategorySelect'),
-        modalTimeInput: document.getElementById('modalTimeInput'),
-        modalContentTextarea: document.getElementById('modalContentTextarea'),
-        submitModalNoteBtn: document.getElementById('submitModalNoteBtn'),
-        tgConfigBtn: document.getElementById('tgConfigBtn'),
-        testTelegramBtn: document.getElementById('testTelegramBtn'),
-        tgModalBackdrop: document.getElementById('tgModalBackdrop'),
-        tgConfigForm: document.getElementById('tgConfigForm'),
-        tgTokenInput: document.getElementById('tgTokenInput'),
-        tgChatIdInput: document.getElementById('tgChatIdInput'),
-        closeTgModal: document.getElementById('closeTgModal'),
-        cancelTgModal: document.getElementById('cancelTgModal')
-      };
-
-      /* =====================================================================
-         JAM GANDA LANGSUNG (ARMENIA AMT & INDONESIA WIB)
-         ===================================================================== */
-      function updateDualClocks() {
-        const now = new Date();
-        try {
-          const armFmt = new Intl.DateTimeFormat('id-ID', {
-            timeZone: 'Asia/Yerevan',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-          }).format(now);
-
-          const wibFmt = new Intl.DateTimeFormat('id-ID', {
-            timeZone: 'Asia/Jakarta',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-          }).format(now);
-
-          dom.armClockText.textContent = `AMT ${armFmt}`;
-          dom.wibClockText.textContent = `WIB ${wibFmt}`;
-        } catch (_err) {
-          dom.armClockText.textContent = 'AMT --:--';
-          dom.wibClockText.textContent = 'WIB --:--';
-        }
-      }
-
-      /* =====================================================================
-         FILTER, PENGELOMPOKAN & PENGURUTAN CATATAN
-         ===================================================================== */
-      function getMatchingNotes() {
-        const q = state.searchQuery.trim().toLowerCase();
-        const cat = state.categoryFilter;
-
-        return state.notes.filter((note) => {
-          if (cat !== 'all' && note.category !== cat) return false;
-          if (!q) return true;
-          const readable = formatReadableDate(note.date).toLowerCase();
-          const blob = `${note.title || ''} ${note.content || ''} ${note.category || ''} ${note.date || ''} ${readable}`.toLowerCase();
-          return blob.includes(q);
-        });
-      }
-
-      function sortDayNotes(list) {
-        return [...list].sort((a, b) => {
-          if (a.time && b.time) return a.time.localeCompare(b.time);
-          if (a.time && !b.time) return -1;
-          if (!a.time && b.time) return 1;
-          return (a.createdAt || 0) - (b.createdAt || 0);
-        });
-      }
-
-      function groupByDate(notesList) {
-        const map = new Map();
-        for (const note of notesList) {
-          if (!map.has(note.date)) map.set(note.date, []);
-          map.get(note.date).push(note);
-        }
-        for (const [key, list] of map.entries()) {
-          map.set(key, sortDayNotes(list));
-        }
-        return map;
-      }
-
-      /* =====================================================================
-         RENDER RINGKASAN, KALENDER BULANAN & INSPEKTOR TANGGAL
-         ===================================================================== */
-      function renderStatsAndStorageInfo() {
-        const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
-        const monthNotes = state.notes.filter((n) => String(n.date || '').startsWith(monthPrefix));
-        const activeDaysSet = new Set(monthNotes.map((n) => n.date));
-        const selectedDayNotes = state.notes.filter((n) => n.date === state.selectedDate);
-
-        dom.statAllNotes.textContent = String(state.notes.length);
-        dom.statMonthNotes.textContent = String(monthNotes.length);
-        dom.statActiveDays.textContent = String(activeDaysSet.size);
-        dom.statSelectedDayCount.textContent = String(selectedDayNotes.length);
-        dom.navTotalNotes.textContent = String(state.notes.length);
-
-        const infoLabel = `${state.notes.length} catatan tersimpan di localStorage`;
-        dom.storageStatusText.textContent = infoLabel;
-        dom.footerStorageMeta.textContent = infoLabel;
-      }
-
-      function renderCalendarGrid() {
-        const year = state.viewYear;
-        const month = state.viewMonth;
-        const monthPrefix = `${year}-${pad2(month + 1)}-`;
-
-        dom.monthTitle.textContent = `${MONTHS_ID[month]} ${year}`;
-
-        const filtered = getMatchingNotes();
-        const grouped = groupByDate(filtered);
-        const filteredInMonthCount = filtered.filter((n) => String(n.date || '').startsWith(monthPrefix)).length;
-
-        const isFiltering = Boolean(state.searchQuery.trim()) || state.categoryFilter !== 'all';
-        dom.monthSubtitle.textContent = isFiltering
-          ? `${filteredInMonthCount} catatan cocok pada ${MONTHS_ID[month]} ${year} (klik tanggal untuk detail)`
-          : `${filteredInMonthCount} catatan pada ${MONTHS_ID[month]} ${year} — klik tanggal untuk melihat isinya`;
-
-        const firstDaySunZero = new Date(year, month, 1).getDay();
-        const leadingOffset = (firstDaySunZero + 6) % 7;
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const daysInPrevMonth = new Date(year, month, 0).getDate();
-        const totalCells = leadingOffset + daysInMonth <= 35 ? 35 : 42;
-
-        dom.calendarDaysGrid.innerHTML = '';
-
-        for (let idx = 0; idx < totalCells; idx++) {
-          let cellYear = year;
-          let cellMonth = month;
-          let cellDay = 1;
-          let inCurrentMonth = true;
-
-          if (idx < leadingOffset) {
-            cellDay = daysInPrevMonth - leadingOffset + idx + 1;
-            cellMonth = month - 1;
-            if (cellMonth < 0) {
-              cellMonth = 11;
-              cellYear = year - 1;
-            }
-            inCurrentMonth = false;
-          } else if (idx >= leadingOffset + daysInMonth) {
-            cellDay = idx - (leadingOffset + daysInMonth) + 1;
-            cellMonth = month + 1;
-            if (cellMonth > 11) {
-              cellMonth = 0;
-              cellYear = year + 1;
-            }
-            inCurrentMonth = false;
-          } else {
-            cellDay = idx - leadingOffset + 1;
-            inCurrentMonth = true;
-          }
-
-          const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
-          const dayNotes = grouped.get(dateKey) || [];
-          const hasNotes = dayNotes.length > 0;
-          const isToday = dateKey === todayKey;
-          const isSelected = dateKey === state.selectedDate;
-
-          const cellBtn = document.createElement('button');
-          cellBtn.type = 'button';
-          cellBtn.className = [
-            'day-cell',
-            !inCurrentMonth ? 'outside-month' : '',
-            hasNotes ? 'has-notes' : '',
-            isToday ? 'is-today' : '',
-            isSelected ? 'is-selected' : ''
-          ].filter(Boolean).join(' ');
-
-          cellBtn.setAttribute('aria-pressed', String(isSelected));
-          cellBtn.setAttribute(
-            'aria-label',
-            `${formatReadableDate(dateKey)}: ${hasNotes ? `${dayNotes.length} catatan` : 'tidak ada catatan'}`
-          );
-
-          const topHtml = `
-            <div class="day-cell-top">
-              <span class="day-number">${cellDay}</span>
-              ${hasNotes ? `<span class="note-count-pill" title="${dayNotes.length} catatan">${dayNotes.length}</span>` : ''}
-            </div>
-          `;
-
-          let bottomHtml = '<div class="day-cell-bottom"></div>';
-          if (hasNotes) {
-            const firstNote = dayNotes[0];
-            const dots = dayNotes.slice(0, 5).map((n) => `<span class="cat-dot ${escapeHtml(n.category || 'Lainnya')}"></span>`).join('');
-            const extraText = dayNotes.length > 1 ? ` (+${dayNotes.length - 1})` : '';
-            bottomHtml = `
-              <div class="day-cell-bottom">
-                <div class="day-preview-line">${escapeHtml(firstNote.title)}${escapeHtml(extraText)}</div>
-                <div class="category-dots">${dots}</div>
-              </div>
-            `;
-          }
-
-          cellBtn.innerHTML = topHtml + bottomHtml;
-
-          cellBtn.addEventListener('click', () => {
-            selectDateKey(dateKey);
-          });
-
-          dom.calendarDaysGrid.appendChild(cellBtn);
-        }
-      }
-
-      function createNoteCard(note, options) {
-        const opts = options || {};
-        const card = document.createElement('article');
-        card.className = `note-item cat-${escapeHtml(note.category || 'Lainnya')}`;
-
-        const timeBadge = note.time
-          ? `<span class="time-badge">◷ ${escapeHtml(note.time)}</span>`
-          : '';
-
-        const dateLink = opts.showDateJump
-          ? `<button type="button" class="date-jump-btn" data-jump-date="${escapeHtml(note.date)}">${escapeHtml(formatReadableDate(note.date))}</button>`
-          : '';
-
-        const contentBlock = note.content
-          ? `<p class="note-body">${escapeHtml(note.content)}</p>`
-          : `<p class="note-body" style="color: var(--muted); font-style: italic;">Tidak ada rincian tambahan.</p>`;
-
-        card.innerHTML = `
-          <div class="note-item-head">
-            <div class="note-badges">
-              <span class="cat-badge">${escapeHtml(note.category || 'Lainnya')}</span>
-              ${timeBadge}
-              ${dateLink}
-            </div>
-            <div class="note-actions">
-              <button type="button" class="icon-action-btn" data-edit-id="${escapeHtml(note.id)}">Edit</button>
-              <button type="button" class="icon-action-btn danger" data-delete-id="${escapeHtml(note.id)}">Hapus</button>
-            </div>
-          </div>
-          <h4 class="note-title">${escapeHtml(note.title)}</h4>
-          ${contentBlock}
-        `;
-
-        card.querySelector('[data-edit-id]').addEventListener('click', () => {
-          openEditModal(note.id);
-        });
-
-        card.querySelector('[data-delete-id]').addEventListener('click', () => {
-          deleteNoteById(note.id);
-        });
-
-        const jumpEl = card.querySelector('[data-jump-date]');
-        if (jumpEl) {
-          jumpEl.addEventListener('click', () => {
-            selectDateKey(note.date);
-            switchView('calendar');
+    async function fetchCloudNotes() {
+      if (!cloudEnabled || !db) return null;
+      const snap = await getDocs(collection(db, FIRESTORE_COLLECTION));
+      const items = [];
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() || {};
+        if (typeof data.date === "string" && data.title) {
+          items.push({
+            id: docSnap.id,
+            date: data.date,
+            title: String(data.title),
+            category: CATEGORIES.includes(data.category) ? data.category : "Lainnya",
+            time: typeof data.time === "string" ? data.time : "",
+            content: typeof data.content === "string" ? data.content : "",
+            createdAt: typeof data.createdAt === "number" ? data.createdAt : Date.now(),
+            updatedAt: typeof data.updatedAt === "number" ? data.updatedAt : undefined
           });
         }
+      });
+      return items;
+    }
 
-        return card;
+    async function upsertCloudNote(note) {
+      if (!cloudEnabled || !db) return false;
+      await setDoc(doc(db, FIRESTORE_COLLECTION, note.id), {
+        date: note.date,
+        title: note.title,
+        category: note.category,
+        time: note.time || "",
+        content: note.content || "",
+        createdAt: note.createdAt || Date.now(),
+        updatedAt: note.updatedAt || Date.now()
+      });
+      return true;
+    }
+
+    async function removeCloudNote(noteId) {
+      if (!cloudEnabled || !db) return false;
+      await deleteDoc(doc(db, FIRESTORE_COLLECTION, noteId));
+      return true;
+    }
+
+    /* =====================================================================
+       STATE APLIKASI & REFERENSI DOM
+       ===================================================================== */
+    const todayKey = getTodayKey();
+    const todayObj = parseDateKey(todayKey);
+
+    const state = {
+      activeView: "calendar",
+      viewYear: todayObj.getFullYear(),
+      viewMonth: todayObj.getMonth(),
+      selectedDate: todayKey,
+      searchQuery: "",
+      categoryFilter: "all",
+      inlineFormCollapsed: false,
+      notes: loadLocalNotes(),
+      syncing: false
+    };
+
+    const dom = {
+      sidebar: document.getElementById("sidebar"),
+      sidebarBackdrop: document.getElementById("sidebarBackdrop"),
+      mobileMenuBtn: document.getElementById("mobileMenuBtn"),
+      brandHomeLink: document.getElementById("brandHomeLink"),
+      navItems: Array.from(document.querySelectorAll(".nav-item[data-view]")),
+      navTotalNotes: document.getElementById("navTotalNotes"),
+      breadcrumbView: document.getElementById("breadcrumbView"),
+      armClockText: document.getElementById("armClockText"),
+      wibClockText: document.getElementById("wibClockText"),
+      refreshCloudBtn: document.getElementById("refreshCloudBtn"),
+      statAllNotes: document.getElementById("statAllNotes"),
+      statMonthNotes: document.getElementById("statMonthNotes"),
+      statActiveDays: document.getElementById("statActiveDays"),
+      statSelectedDayCount: document.getElementById("statSelectedDayCount"),
+      viewCalendar: document.getElementById("view-calendar"),
+      viewAllNotes: document.getElementById("view-all-notes"),
+      viewCategories: document.getElementById("view-categories"),
+      viewIo: document.getElementById("view-io"),
+      monthTitle: document.getElementById("monthTitle"),
+      monthSubtitle: document.getElementById("monthSubtitle"),
+      calendarDaysGrid: document.getElementById("calendarDaysGrid"),
+      prevMonthBtn: document.getElementById("prevMonthBtn"),
+      nextMonthBtn: document.getElementById("nextMonthBtn"),
+      todayNavBtn: document.getElementById("todayNavBtn"),
+      quickTodayBtn: document.getElementById("quickTodayBtn"),
+      sidebarJumpToday: document.getElementById("sidebarJumpToday"),
+      sidebarNewNoteBtn: document.getElementById("sidebarNewNoteBtn"),
+      topbarNewNoteBtn: document.getElementById("topbarNewNoteBtn"),
+      openModalBtn: document.getElementById("openModalBtn"),
+      searchNotesInput: document.getElementById("searchNotesInput"),
+      clearSearchBtn: document.getElementById("clearSearchBtn"),
+      categoryFilterSelect: document.getElementById("categoryFilterSelect"),
+      selectedDateHeading: document.getElementById("selectedDateHeading"),
+      selectedDateMeta: document.getElementById("selectedDateMeta"),
+      toggleInlineFormBtn: document.getElementById("toggleInlineFormBtn"),
+      dateStatusBanner: document.getElementById("dateStatusBanner"),
+      dateStatusText: document.getElementById("dateStatusText"),
+      inlineNoteForm: document.getElementById("inlineNoteForm"),
+      inlineEditingId: document.getElementById("inlineEditingId"),
+      inlineFormTitle: document.getElementById("inlineFormTitle"),
+      cancelInlineEditBtn: document.getElementById("cancelInlineEditBtn"),
+      resetInlineFormBtn: document.getElementById("resetInlineFormBtn"),
+      saveInlineNoteBtn: document.getElementById("saveInlineNoteBtn"),
+      inlineTitleInput: document.getElementById("inlineTitleInput"),
+      inlineCategorySelect: document.getElementById("inlineCategorySelect"),
+      inlineTimeInput: document.getElementById("inlineTimeInput"),
+      inlineContentTextarea: document.getElementById("inlineContentTextarea"),
+      selectedDayNotesHeading: document.getElementById("selectedDayNotesHeading"),
+      selectedDayCountLabel: document.getElementById("selectedDayCountLabel"),
+      selectedDateNotesList: document.getElementById("selectedDateNotesList"),
+      allNotesContainer: document.getElementById("allNotesContainer"),
+      categoriesGridContainer: document.getElementById("categoriesGridContainer"),
+      exportJsonBtn: document.getElementById("exportJsonBtn"),
+      importJsonFile: document.getElementById("importJsonFile"),
+      storageModeTitle: document.getElementById("storageModeTitle"),
+      storageStatusText: document.getElementById("storageStatusText"),
+      storageLiveDot: document.getElementById("storageLiveDot"),
+      syncBadgeSubtext: document.getElementById("syncBadgeSubtext"),
+      syncModeTag: document.getElementById("syncModeTag"),
+      footerStorageMeta: document.getElementById("footerStorageMeta"),
+      noteModalBackdrop: document.getElementById("noteModalBackdrop"),
+      modalFormTitle: document.getElementById("modalFormTitle"),
+      closeModalBtn: document.getElementById("closeModalBtn"),
+      cancelModalBtn: document.getElementById("cancelModalBtn"),
+      modalNoteForm: document.getElementById("modalNoteForm"),
+      modalEditingId: document.getElementById("modalEditingId"),
+      modalDateInput: document.getElementById("modalDateInput"),
+      modalTitleInput: document.getElementById("modalTitleInput"),
+      modalCategorySelect: document.getElementById("modalCategorySelect"),
+      modalTimeInput: document.getElementById("modalTimeInput"),
+      modalContentTextarea: document.getElementById("modalContentTextarea"),
+      submitModalNoteBtn: document.getElementById("submitModalNoteBtn"),
+      tgConfigBtn: document.getElementById("tgConfigBtn"),
+      testTelegramBtn: document.getElementById("testTelegramBtn"),
+      tgModalBackdrop: document.getElementById("tgModalBackdrop"),
+      tgConfigForm: document.getElementById("tgConfigForm"),
+      tgTokenInput: document.getElementById("tgTokenInput"),
+      tgChatIdInput: document.getElementById("tgChatIdInput"),
+      closeTgModal: document.getElementById("closeTgModal"),
+      cancelTgModal: document.getElementById("cancelTgModal")
+    };
+
+    function updateDualClocks() {
+      const now = new Date();
+      try {
+        const armFmt = new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Yerevan",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(now);
+
+        const wibFmt = new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(now);
+
+        dom.armClockText.textContent = `AMT ${armFmt}`;
+        dom.wibClockText.textContent = `WIB ${wibFmt}`;
+      } catch (_err) {
+        dom.armClockText.textContent = "AMT --:--";
+        dom.wibClockText.textContent = "WIB --:--";
       }
+    }
 
-      function syncInlineFormState() {
-        const isEditing = Boolean(dom.inlineEditingId.value);
-        if (state.inlineFormCollapsed && !isEditing) {
-          dom.inlineNoteForm.classList.add('hidden');
-          dom.toggleInlineFormBtn.innerHTML = '<span>＋</span> Form Cepat';
+    function getMatchingNotes() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const cat = state.categoryFilter;
+
+      return state.notes.filter((note) => {
+        if (cat !== "all" && note.category !== cat) return false;
+        if (!q) return true;
+        const readable = formatReadableDate(note.date).toLowerCase();
+        const blob = `${note.title || ""} ${note.content || ""} ${note.category || ""} ${note.date || ""} ${readable}`.toLowerCase();
+        return blob.includes(q);
+      });
+    }
+
+    function sortDayNotes(list) {
+      return [...list].sort((a, b) => {
+        if (a.time && b.time) return a.time.localeCompare(b.time);
+        if (a.time && !b.time) return -1;
+        if (!a.time && b.time) return 1;
+        return (a.createdAt || 0) - (b.createdAt || 0);
+      });
+    }
+
+    function groupByDate(notesList) {
+      const map = new Map();
+      for (const note of notesList) {
+        if (!map.has(note.date)) map.set(note.date, []);
+        map.get(note.date).push(note);
+      }
+      for (const [key, list] of map.entries()) {
+        map.set(key, sortDayNotes(list));
+      }
+      return map;
+    }
+
+    function renderStatsAndStorageInfo() {
+      const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
+      const monthNotes = state.notes.filter((n) => String(n.date || "").startsWith(monthPrefix));
+      const activeDaysSet = new Set(monthNotes.map((n) => n.date));
+      const selectedDayNotes = state.notes.filter((n) => n.date === state.selectedDate);
+
+      dom.statAllNotes.textContent = String(state.notes.length);
+      dom.statMonthNotes.textContent = String(monthNotes.length);
+      dom.statActiveDays.textContent = String(activeDaysSet.size);
+      dom.statSelectedDayCount.textContent = String(selectedDayNotes.length);
+      dom.navTotalNotes.textContent = String(state.notes.length);
+
+      if (cloudEnabled) {
+        dom.storageModeTitle.textContent = "Firestore Cloud + Lokal";
+        dom.syncModeTag.textContent = "CLOUD";
+        dom.syncBadgeSubtext.textContent = state.syncing ? "Menyinkronkan..." : "Firestore terhubung";
+        dom.storageLiveDot.classList.add("cloud");
+        dom.storageStatusText.textContent = `${state.notes.length} catatan (Cloud + Cache)`;
+        dom.footerStorageMeta.textContent = `${state.notes.length} catatan tersinkron ke Firestore`;
+      } else {
+        dom.storageModeTitle.textContent = "Penyimpanan Lokal";
+        dom.syncModeTag.textContent = "LOKAL";
+        dom.syncBadgeSubtext.textContent = "Mode Kalender Harian";
+        dom.storageLiveDot.classList.remove("cloud");
+        dom.storageStatusText.textContent = `${state.notes.length} catatan di localStorage`;
+        dom.footerStorageMeta.textContent = `${state.notes.length} catatan tersimpan lokal (isi FIREBASE_CONFIG untuk cloud)`;
+      }
+    }
+
+    function renderCalendarGrid() {
+      const year = state.viewYear;
+      const month = state.viewMonth;
+      const monthPrefix = `${year}-${pad2(month + 1)}-`;
+
+      dom.monthTitle.textContent = `${MONTHS_ID[month]} ${year}`;
+
+      const filtered = getMatchingNotes();
+      const grouped = groupByDate(filtered);
+      const filteredInMonthCount = filtered.filter((n) => String(n.date || "").startsWith(monthPrefix)).length;
+
+      const isFiltering = Boolean(state.searchQuery.trim()) || state.categoryFilter !== "all";
+      dom.monthSubtitle.textContent = isFiltering
+        ? `${filteredInMonthCount} catatan cocok pada ${MONTHS_ID[month]} ${year} (klik tanggal untuk detail)`
+        : `${filteredInMonthCount} catatan pada ${MONTHS_ID[month]} ${year} — klik tanggal untuk melihat isinya`;
+
+      const firstDaySunZero = new Date(year, month, 1).getDay();
+      const leadingOffset = (firstDaySunZero + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const daysInPrevMonth = new Date(year, month, 0).getDate();
+      const totalCells = leadingOffset + daysInMonth <= 35 ? 35 : 42;
+
+      dom.calendarDaysGrid.innerHTML = "";
+
+      for (let idx = 0; idx < totalCells; idx++) {
+        let cellYear = year;
+        let cellMonth = month;
+        let cellDay = 1;
+        let inCurrentMonth = true;
+
+        if (idx < leadingOffset) {
+          cellDay = daysInPrevMonth - leadingOffset + idx + 1;
+          cellMonth = month - 1;
+          if (cellMonth < 0) {
+            cellMonth = 11;
+            cellYear = year - 1;
+          }
+          inCurrentMonth = false;
+        } else if (idx >= leadingOffset + daysInMonth) {
+          cellDay = idx - (leadingOffset + daysInMonth) + 1;
+          cellMonth = month + 1;
+          if (cellMonth > 11) {
+            cellMonth = 0;
+            cellYear = year + 1;
+          }
+          inCurrentMonth = false;
         } else {
-          dom.inlineNoteForm.classList.remove('hidden');
-          dom.toggleInlineFormBtn.innerHTML = '− Sembunyikan Form';
+          cellDay = idx - leadingOffset + 1;
+          inCurrentMonth = true;
         }
 
-        if (isEditing) {
-          dom.inlineFormTitle.textContent = `Edit Catatan (${formatReadableDate(state.selectedDate)})`;
-          dom.saveInlineNoteBtn.textContent = 'Perbarui Catatan';
-          dom.cancelInlineEditBtn.classList.remove('hidden');
-        } else {
-          dom.inlineFormTitle.textContent = `Tambah Catatan (${formatReadableDate(state.selectedDate)})`;
-          dom.saveInlineNoteBtn.textContent = 'Simpan Catatan';
-          dom.cancelInlineEditBtn.classList.add('hidden');
-        }
-      }
-
-      function renderSelectedDateInspector() {
-        const dateKey = state.selectedDate;
+        const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
+        const dayNotes = grouped.get(dateKey) || [];
+        const hasNotes = dayNotes.length > 0;
         const isToday = dateKey === todayKey;
+        const isSelected = dateKey === state.selectedDate;
 
-        dom.selectedDateHeading.textContent = formatReadableDate(dateKey);
-        dom.selectedDateMeta.textContent = isToday
-          ? `Hari ini · Kode ${dateKey}`
-          : `Kode tanggal: ${dateKey}`;
+        const cellBtn = document.createElement("button");
+        cellBtn.type = "button";
+        cellBtn.className = [
+          "day-cell",
+          !inCurrentMonth ? "outside-month" : "",
+          hasNotes ? "has-notes" : "",
+          isToday ? "is-today" : "",
+          isSelected ? "is-selected" : ""
+        ].filter(Boolean).join(" ");
 
-        syncInlineFormState();
-
-        const totalOnDate = state.notes.filter((n) => n.date === dateKey).length;
-        const filteredOnDate = sortDayNotes(
-          getMatchingNotes().filter((n) => n.date === dateKey)
+        cellBtn.setAttribute("aria-pressed", String(isSelected));
+        cellBtn.setAttribute(
+          "aria-label",
+          `${formatReadableDate(dateKey)}: ${hasNotes ? `${dayNotes.length} catatan` : "tidak ada catatan"}`
         );
 
-        if (totalOnDate > 0) {
-          dom.dateStatusBanner.className = 'status-banner has-notes';
-          dom.dateStatusText.textContent =
-            filteredOnDate.length === totalOnDate
-              ? `Ada ${totalOnDate} catatan pada tanggal ini.`
-              : `Ada ${totalOnDate} catatan di tanggal ini (${filteredOnDate.length} sesuai filter).`;
-        } else {
-          dom.dateStatusBanner.className = 'status-banner empty-date';
-          dom.dateStatusText.textContent = 'Belum ada catatan pada tanggal ini.';
-        }
+        const topHtml = `
+          <div class="day-cell-top">
+            <span class="day-number">${cellDay}</span>
+            ${hasNotes ? `<span class="note-count-pill" title="${dayNotes.length} catatan">${dayNotes.length}</span>` : ""}
+          </div>
+        `;
 
-        dom.selectedDayNotesHeading.textContent = `Catatan · ${formatReadableDate(dateKey)}`;
-        dom.selectedDayCountLabel.textContent = `${filteredOnDate.length} ditampilkan`;
-        dom.selectedDateNotesList.innerHTML = '';
-
-        if (filteredOnDate.length === 0) {
-          const emptyEl = document.createElement('div');
-          emptyEl.className = 'empty-date-box';
-          emptyEl.innerHTML = `
-            <div class="empty-date-icon">◇</div>
-            <h3>${totalOnDate > 0 ? 'Tidak ada catatan cocok dengan filter' : 'Tanggal ini belum punya catatan'}</h3>
-            <p>${
-              totalOnDate > 0
-                ? 'Ubah kata kunci pencarian atau kategori untuk melihat catatan pada tanggal ini.'
-                : 'Klik tombol di bawah atau isi form cepat di atas untuk mencatat sesuatu pada tanggal ini.'
-            }</p>
-            <button type="button" class="outline-gold-button" id="emptyCreateForSelectedBtn">
-              <span>＋</span> Buat Catatan di Tanggal Ini
-            </button>
-          `;
-          dom.selectedDateNotesList.appendChild(emptyEl);
-
-          emptyEl.querySelector('#emptyCreateForSelectedBtn').addEventListener('click', () => {
-            state.inlineFormCollapsed = false;
-            syncInlineFormState();
-            dom.inlineTitleInput.focus();
-          });
-          return;
-        }
-
-        filteredOnDate.forEach((note) => {
-          dom.selectedDateNotesList.appendChild(createNoteCard(note, { showDateJump: false }));
-        });
-      }
-
-      function renderAllNotesView() {
-        const list = [...getMatchingNotes()].sort((a, b) => {
-          if (a.date !== b.date) return b.date.localeCompare(a.date);
-          return String(a.time || '').localeCompare(String(b.time || ''));
-        });
-
-        dom.allNotesContainer.innerHTML = '';
-        if (list.length === 0) {
-          dom.allNotesContainer.innerHTML = `
-            <div class="empty-date-box" style="grid-column: 1 / -1;">
-              <div class="empty-date-icon">▤</div>
-              <h3>Belum ada catatan tersimpan</h3>
-              <p>Mulai tambahkan catatan dari kalender bulanan atau tombol Catatan Baru.</p>
+        let bottomHtml = `<div class="day-cell-bottom"></div>`;
+        if (hasNotes) {
+          const firstNote = dayNotes[0];
+          const dots = dayNotes.slice(0, 5).map((n) => `<span class="cat-dot ${escapeHtml(n.category || "Lainnya")}"></span>`).join("");
+          const extraText = dayNotes.length > 1 ? ` (+${dayNotes.length - 1})` : "";
+          bottomHtml = `
+            <div class="day-cell-bottom">
+              <div class="day-preview-line">${escapeHtml(firstNote.title)}${escapeHtml(extraText)}</div>
+              <div class="category-dots">${dots}</div>
             </div>
           `;
-          return;
         }
 
-        list.forEach((note) => {
-          dom.allNotesContainer.appendChild(createNoteCard(note, { showDateJump: true }));
+        cellBtn.innerHTML = topHtml + bottomHtml;
+        cellBtn.addEventListener("click", () => selectDateKey(dateKey));
+        dom.calendarDaysGrid.appendChild(cellBtn);
+      }
+    }
+
+    function createNoteCard(note, options) {
+      const opts = options || {};
+      const card = document.createElement("article");
+      card.className = `note-item cat-${escapeHtml(note.category || "Lainnya")}`;
+
+      const timeBadge = note.time ? `<span class="time-badge">◷ ${escapeHtml(note.time)}</span>` : "";
+      const dateLink = opts.showDateJump
+        ? `<button type="button" class="date-jump-btn" data-jump-date="${escapeHtml(note.date)}">${escapeHtml(formatReadableDate(note.date))}</button>`
+        : "";
+
+      const contentBlock = note.content
+        ? `<p class="note-body">${escapeHtml(note.content)}</p>`
+        : `<p class="note-body" style="color: var(--muted); font-style: italic;">Tidak ada rincian tambahan.</p>`;
+
+      card.innerHTML = `
+        <div class="note-item-head">
+          <div class="note-badges">
+            <span class="cat-badge">${escapeHtml(note.category || "Lainnya")}</span>
+            ${timeBadge}
+            ${dateLink}
+          </div>
+          <div class="note-actions">
+            <button type="button" class="icon-action-btn" data-edit-id="${escapeHtml(note.id)}">Edit</button>
+            <button type="button" class="icon-action-btn danger" data-delete-id="${escapeHtml(note.id)}">Hapus</button>
+          </div>
+        </div>
+        <h4 class="note-title">${escapeHtml(note.title)}</h4>
+        ${contentBlock}
+      `;
+
+      card.querySelector("[data-edit-id]").addEventListener("click", () => openEditModal(note.id));
+      card.querySelector("[data-delete-id]").addEventListener("click", () => deleteNoteById(note.id));
+
+      const jumpEl = card.querySelector("[data-jump-date]");
+      if (jumpEl) {
+        jumpEl.addEventListener("click", () => {
+          selectDateKey(note.date);
+          switchView("calendar");
         });
       }
 
-      function renderCategoriesView() {
-        dom.categoriesGridContainer.innerHTML = '';
+      return card;
+    }
 
-        CATEGORIES.forEach((catName) => {
-          const count = state.notes.filter((n) => n.category === catName).length;
-          const card = document.createElement('div');
-          card.className = 'category-card';
-          card.innerHTML = `
-            <div>
-              <span class="cat-dot ${escapeHtml(catName)}"></span>
-              <h3>${escapeHtml(catName)}</h3>
-              <p>${count} catatan pada kategori ini</p>
-            </div>
-            <div>
-              <button type="button" class="secondary-button" style="width: 100%;" data-filter-cat="${escapeHtml(catName)}">
-                Lihat di Kalender →
-              </button>
-            </div>
-          `;
-
-          card.querySelector('[data-filter-cat]').addEventListener('click', () => {
-            state.categoryFilter = catName;
-            dom.categoryFilterSelect.value = catName;
-            switchView('calendar');
-            renderAll();
-          });
-
-          dom.categoriesGridContainer.appendChild(card);
-        });
+    function syncInlineFormState() {
+      const isEditing = Boolean(dom.inlineEditingId.value);
+      if (state.inlineFormCollapsed && !isEditing) {
+        dom.inlineNoteForm.classList.add("hidden");
+        dom.toggleInlineFormBtn.innerHTML = "<span>＋</span> Form Cepat";
+      } else {
+        dom.inlineNoteForm.classList.remove("hidden");
+        dom.toggleInlineFormBtn.innerHTML = "− Sembunyikan Form";
       }
 
-      function renderAll() {
-        renderStatsAndStorageInfo();
-        renderCalendarGrid();
-        renderSelectedDateInspector();
-        renderAllNotesView();
-        renderCategoriesView();
+      if (isEditing) {
+        dom.inlineFormTitle.textContent = `Edit Catatan (${formatReadableDate(state.selectedDate)})`;
+        dom.saveInlineNoteBtn.textContent = "Perbarui Catatan";
+        dom.cancelInlineEditBtn.classList.remove("hidden");
+      } else {
+        dom.inlineFormTitle.textContent = `Tambah Catatan (${formatReadableDate(state.selectedDate)})`;
+        dom.saveInlineNoteBtn.textContent = "Simpan Catatan";
+        dom.cancelInlineEditBtn.classList.add("hidden");
+      }
+    }
+
+    function renderSelectedDateInspector() {
+      const dateKey = state.selectedDate;
+      const isToday = dateKey === todayKey;
+
+      dom.selectedDateHeading.textContent = formatReadableDate(dateKey);
+      dom.selectedDateMeta.textContent = isToday
+        ? `Hari ini · Kode ${dateKey}`
+        : `Kode tanggal: ${dateKey}`;
+
+      syncInlineFormState();
+
+      const totalOnDate = state.notes.filter((n) => n.date === dateKey).length;
+      const filteredOnDate = sortDayNotes(getMatchingNotes().filter((n) => n.date === dateKey));
+
+      if (totalOnDate > 0) {
+        dom.dateStatusBanner.className = "status-banner has-notes";
+        dom.dateStatusText.textContent =
+          filteredOnDate.length === totalOnDate
+            ? `Ada ${totalOnDate} catatan pada tanggal ini.`
+            : `Ada ${totalOnDate} catatan di tanggal ini (${filteredOnDate.length} sesuai filter).`;
+      } else {
+        dom.dateStatusBanner.className = "status-banner empty-date";
+        dom.dateStatusText.textContent = "Belum ada catatan pada tanggal ini.";
       }
 
-      /* =====================================================================
-         NAVIGASI TANGGAL, BULAN & VIEW
-         ===================================================================== */
-      function selectDateKey(dateKey) {
-        state.selectedDate = dateKey;
-        const dt = parseDateKey(dateKey);
-        state.viewYear = dt.getFullYear();
-        state.viewMonth = dt.getMonth();
+      dom.selectedDayNotesHeading.textContent = `Catatan · ${formatReadableDate(dateKey)}`;
+      dom.selectedDayCountLabel.textContent = `${filteredOnDate.length} ditampilkan`;
+      dom.selectedDateNotesList.innerHTML = "";
 
-        if (!dom.inlineEditingId.value) {
-          resetInlineForm();
-        }
-        renderAll();
-      }
+      if (filteredOnDate.length === 0) {
+        const emptyEl = document.createElement("div");
+        emptyEl.className = "empty-date-box";
+        emptyEl.innerHTML = `
+          <div class="empty-date-icon">◇</div>
+          <h3>${totalOnDate > 0 ? "Tidak ada catatan cocok dengan filter" : "Tanggal ini belum punya catatan"}</h3>
+          <p>${
+            totalOnDate > 0
+              ? "Ubah kata kunci pencarian atau kategori untuk melihat catatan pada tanggal ini."
+              : "Klik tombol di bawah atau isi form cepat di atas untuk mencatat sesuatu pada tanggal ini."
+          }</p>
+          <button type="button" class="outline-gold-button" id="emptyCreateForSelectedBtn">
+            <span>＋</span> Buat Catatan di Tanggal Ini
+          </button>
+        `;
+        dom.selectedDateNotesList.appendChild(emptyEl);
 
-      function jumpToToday() {
-        const nowKey = getTodayKey();
-        const nowObj = parseDateKey(nowKey);
-        state.viewYear = nowObj.getFullYear();
-        state.viewMonth = nowObj.getMonth();
-        state.selectedDate = nowKey;
-        if (!dom.inlineEditingId.value) {
-          resetInlineForm();
-        }
-        switchView('calendar');
-        renderAll();
-        showToast('Kembali ke hari ini.');
-      }
-
-      function shiftMonth(delta) {
-        let nextMonth = state.viewMonth + delta;
-        let nextYear = state.viewYear;
-        if (nextMonth < 0) {
-          nextMonth = 11;
-          nextYear -= 1;
-        } else if (nextMonth > 11) {
-          nextMonth = 0;
-          nextYear += 1;
-        }
-        state.viewYear = nextYear;
-        state.viewMonth = nextMonth;
-        renderAll();
-      }
-
-      function switchView(viewName) {
-        state.activeView = viewName;
-
-        dom.navItems.forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.view === viewName);
-        });
-
-        dom.viewCalendar.classList.toggle('hidden', viewName !== 'calendar');
-        dom.viewAllNotes.classList.toggle('hidden', viewName !== 'all-notes');
-        dom.viewCategories.classList.toggle('hidden', viewName !== 'categories');
-        dom.viewIo.classList.toggle('hidden', viewName !== 'io');
-
-        const labels = {
-          'calendar': 'Kalender Catatan',
-          'all-notes': 'Semua Catatan',
-          'categories': 'Kategori',
-          'io': 'Ekspor / Impor JSON'
-        };
-        dom.breadcrumbView.textContent = labels[viewName] || 'Kalender Catatan';
-        closeMobileSidebar();
-      }
-
-      function openMobileSidebar() {
-        dom.sidebar.classList.add('open');
-        dom.sidebarBackdrop.classList.add('open');
-      }
-
-      function closeMobileSidebar() {
-        dom.sidebar.classList.remove('open');
-        dom.sidebarBackdrop.classList.remove('open');
-      }
-
-      /* =====================================================================
-         CRUD CATATAN (INLINE & MODAL)
-         ===================================================================== */
-      function resetInlineForm() {
-        dom.inlineEditingId.value = '';
-        dom.inlineTitleInput.value = '';
-        dom.inlineCategorySelect.value = 'Kerjaan';
-        dom.inlineTimeInput.value = '';
-        dom.inlineContentTextarea.value = '';
-        syncInlineFormState();
-      }
-
-      function deleteNoteById(noteId) {
-        const idx = state.notes.findIndex((n) => n.id === noteId);
-        if (idx === -1) return;
-
-        const target = state.notes[idx];
-        state.notes.splice(idx, 1);
-        if (saveNotes(state.notes)) {
-          if (dom.inlineEditingId.value === noteId) {
-            resetInlineForm();
-          }
-          renderAll();
-          showToast(`Catatan "${target.title}" dihapus.`, 'danger');
-        }
-      }
-
-      function openCreateModal(presetDateKey) {
-        dom.modalEditingId.value = '';
-        dom.modalFormTitle.textContent = 'Tambah Catatan Baru';
-        dom.submitModalNoteBtn.textContent = 'Simpan Catatan';
-        dom.modalDateInput.value = presetDateKey || state.selectedDate || todayKey;
-        dom.modalTitleInput.value = '';
-        dom.modalCategorySelect.value = 'Kerjaan';
-        dom.modalTimeInput.value = '';
-        dom.modalContentTextarea.value = '';
-        dom.noteModalBackdrop.classList.remove('hidden');
-        setTimeout(() => dom.modalTitleInput.focus(), 40);
-      }
-
-      function openEditModal(noteId) {
-        const note = state.notes.find((n) => n.id === noteId);
-        if (!note) return;
-
-        dom.modalEditingId.value = note.id;
-        dom.modalFormTitle.textContent = 'Edit Catatan';
-        dom.submitModalNoteBtn.textContent = 'Perbarui Catatan';
-        dom.modalDateInput.value = note.date || state.selectedDate;
-        dom.modalTitleInput.value = note.title || '';
-        dom.modalCategorySelect.value = CATEGORIES.includes(note.category) ? note.category : 'Lainnya';
-        dom.modalTimeInput.value = note.time || '';
-        dom.modalContentTextarea.value = note.content || '';
-        dom.noteModalBackdrop.classList.remove('hidden');
-        setTimeout(() => dom.modalTitleInput.focus(), 40);
-      }
-
-      function closeNoteModal() {
-        dom.noteModalBackdrop.classList.add('hidden');
-        dom.modalEditingId.value = '';
-      }
-
-      dom.inlineNoteForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const title = dom.inlineTitleInput.value.trim();
-        if (!title) {
-          showToast('Judul catatan wajib diisi.', 'danger');
+        emptyEl.querySelector("#emptyCreateForSelectedBtn").addEventListener("click", () => {
+          state.inlineFormCollapsed = false;
+          syncInlineFormState();
           dom.inlineTitleInput.focus();
-          return;
-        }
+        });
+        return;
+      }
 
-        const category = dom.inlineCategorySelect.value || 'Lainnya';
-        const time = dom.inlineTimeInput.value || '';
-        const content = dom.inlineContentTextarea.value.trim();
-        const editingId = dom.inlineEditingId.value;
+      filteredOnDate.forEach((note) => {
+        dom.selectedDateNotesList.appendChild(createNoteCard(note, { showDateJump: false }));
+      });
+    }
 
-        if (editingId) {
-          const idx = state.notes.findIndex((n) => n.id === editingId);
-          if (idx !== -1) {
-            state.notes[idx] = {
-              ...state.notes[idx],
-              date: state.selectedDate,
-              title,
-              category,
-              time,
-              content,
-              updatedAt: Date.now()
-            };
-            if (saveNotes(state.notes)) {
-              resetInlineForm();
-              renderAll();
-              showToast('Catatan diperbarui.');
-            }
+    function renderAllNotesView() {
+      const list = [...getMatchingNotes()].sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return String(a.time || "").localeCompare(String(b.time || ""));
+      });
+
+      dom.allNotesContainer.innerHTML = "";
+      if (list.length === 0) {
+        dom.allNotesContainer.innerHTML = `
+          <div class="empty-date-box" style="grid-column: 1 / -1;">
+            <div class="empty-date-icon">▤</div>
+            <h3>Belum ada catatan tersimpan</h3>
+            <p>Mulai tambahkan catatan dari kalender bulanan atau tombol Catatan Baru.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.forEach((note) => {
+        dom.allNotesContainer.appendChild(createNoteCard(note, { showDateJump: true }));
+      });
+    }
+
+    function renderCategoriesView() {
+      dom.categoriesGridContainer.innerHTML = "";
+
+      CATEGORIES.forEach((catName) => {
+        const count = state.notes.filter((n) => n.category === catName).length;
+        const card = document.createElement("div");
+        card.className = "category-card";
+        card.innerHTML = `
+          <div>
+            <span class="cat-dot ${escapeHtml(catName)}"></span>
+            <h3>${escapeHtml(catName)}</h3>
+            <p>${count} catatan pada kategori ini</p>
+          </div>
+          <div>
+            <button type="button" class="secondary-button" style="width: 100%;" data-filter-cat="${escapeHtml(catName)}">
+              Lihat di Kalender →
+            </button>
+          </div>
+        `;
+
+        card.querySelector("[data-filter-cat]").addEventListener("click", () => {
+          state.categoryFilter = catName;
+          dom.categoryFilterSelect.value = catName;
+          switchView("calendar");
+          renderAll();
+        });
+
+        dom.categoriesGridContainer.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      renderStatsAndStorageInfo();
+      renderCalendarGrid();
+      renderSelectedDateInspector();
+      renderAllNotesView();
+      renderCategoriesView();
+    }
+
+    async function syncFromCloud(showSuccessToast) {
+      if (!cloudEnabled || !db) {
+        showToast("FIREBASE_CONFIG belum diisi — memakai penyimpanan lokal.", "danger");
+        return;
+      }
+
+      state.syncing = true;
+      renderStatsAndStorageInfo();
+
+      try {
+        const cloudItems = await fetchCloudNotes();
+        if (Array.isArray(cloudItems)) {
+          state.notes = cloudItems;
+          saveLocalNotes(state.notes);
+          if (showSuccessToast) {
+            showToast(`Tersinkronisasi: ${state.notes.length} catatan dari Firestore.`);
           }
-          return;
         }
+      } catch (err) {
+        console.error("Gagal sinkronisasi dari Firestore:", err);
+        showToast(`Gagal sinkron Firestore: ${err.message}`, "danger");
+      } finally {
+        state.syncing = false;
+        renderAll();
+      }
+    }
 
-        const created = {
-          id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    function selectDateKey(dateKey) {
+      state.selectedDate = dateKey;
+      const dt = parseDateKey(dateKey);
+      state.viewYear = dt.getFullYear();
+      state.viewMonth = dt.getMonth();
+
+      if (!dom.inlineEditingId.value) {
+        resetInlineForm();
+      }
+      renderAll();
+    }
+
+    function jumpToToday() {
+      const nowKey = getTodayKey();
+      const nowObj = parseDateKey(nowKey);
+      state.viewYear = nowObj.getFullYear();
+      state.viewMonth = nowObj.getMonth();
+      state.selectedDate = nowKey;
+      if (!dom.inlineEditingId.value) {
+        resetInlineForm();
+      }
+      switchView("calendar");
+      renderAll();
+      showToast("Kembali ke hari ini.");
+    }
+
+    function shiftMonth(delta) {
+      let nextMonth = state.viewMonth + delta;
+      let nextYear = state.viewYear;
+      if (nextMonth < 0) {
+        nextMonth = 11;
+        nextYear -= 1;
+      } else if (nextMonth > 11) {
+        nextMonth = 0;
+        nextYear += 1;
+      }
+      state.viewYear = nextYear;
+      state.viewMonth = nextMonth;
+      renderAll();
+    }
+
+    function switchView(viewName) {
+      state.activeView = viewName;
+
+      dom.navItems.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.view === viewName);
+      });
+
+      dom.viewCalendar.classList.toggle("hidden", viewName !== "calendar");
+      dom.viewAllNotes.classList.toggle("hidden", viewName !== "all-notes");
+      dom.viewCategories.classList.toggle("hidden", viewName !== "categories");
+      dom.viewIo.classList.toggle("hidden", viewName !== "io");
+
+      const labels = {
+        "calendar": "Kalender Catatan",
+        "all-notes": "Semua Catatan",
+        "categories": "Kategori",
+        "io": "Ekspor / Impor JSON"
+      };
+      dom.breadcrumbView.textContent = labels[viewName] || "Kalender Catatan";
+      closeMobileSidebar();
+    }
+
+    function openMobileSidebar() {
+      dom.sidebar.classList.add("open");
+      dom.sidebarBackdrop.classList.add("open");
+    }
+
+    function closeMobileSidebar() {
+      dom.sidebar.classList.remove("open");
+      dom.sidebarBackdrop.classList.remove("open");
+    }
+
+    function resetInlineForm() {
+      dom.inlineEditingId.value = "";
+      dom.inlineTitleInput.value = "";
+      dom.inlineCategorySelect.value = "Kerjaan";
+      dom.inlineTimeInput.value = "";
+      dom.inlineContentTextarea.value = "";
+      syncInlineFormState();
+    }
+
+    async function deleteNoteById(noteId) {
+      const idx = state.notes.findIndex((n) => n.id === noteId);
+      if (idx === -1) return;
+
+      const target = state.notes[idx];
+      state.notes.splice(idx, 1);
+      saveLocalNotes(state.notes);
+
+      if (dom.inlineEditingId.value === noteId) {
+        resetInlineForm();
+      }
+      renderAll();
+
+      if (cloudEnabled) {
+        try {
+          await removeCloudNote(noteId);
+          showToast(`Catatan "${target.title}" dihapus dari cloud & lokal.`, "danger");
+        } catch (err) {
+          console.error("Gagal hapus di Firestore:", err);
+          showToast(`Dihapus lokal, gagal hapus di Firestore: ${err.message}`, "danger");
+        }
+      } else {
+        showToast(`Catatan "${target.title}" dihapus.`, "danger");
+      }
+    }
+
+    function openCreateModal(presetDateKey) {
+      dom.modalEditingId.value = "";
+      dom.modalFormTitle.textContent = "Tambah Catatan Baru";
+      dom.submitModalNoteBtn.textContent = "Simpan Catatan";
+      dom.modalDateInput.value = presetDateKey || state.selectedDate || todayKey;
+      dom.modalTitleInput.value = "";
+      dom.modalCategorySelect.value = "Kerjaan";
+      dom.modalTimeInput.value = "";
+      dom.modalContentTextarea.value = "";
+      dom.noteModalBackdrop.classList.remove("hidden");
+      setTimeout(() => dom.modalTitleInput.focus(), 40);
+    }
+
+    function openEditModal(noteId) {
+      const note = state.notes.find((n) => n.id === noteId);
+      if (!note) return;
+
+      dom.modalEditingId.value = note.id;
+      dom.modalFormTitle.textContent = "Edit Catatan";
+      dom.submitModalNoteBtn.textContent = "Perbarui Catatan";
+      dom.modalDateInput.value = note.date || state.selectedDate;
+      dom.modalTitleInput.value = note.title || "";
+      dom.modalCategorySelect.value = CATEGORIES.includes(note.category) ? note.category : "Lainnya";
+      dom.modalTimeInput.value = note.time || "";
+      dom.modalContentTextarea.value = note.content || "";
+      dom.noteModalBackdrop.classList.remove("hidden");
+      setTimeout(() => dom.modalTitleInput.focus(), 40);
+    }
+
+    function closeNoteModal() {
+      dom.noteModalBackdrop.classList.add("hidden");
+      dom.modalEditingId.value = "";
+    }
+
+    async function persistNoteRecord(noteObj, isUpdate) {
+      if (isUpdate) {
+        const idx = state.notes.findIndex((n) => n.id === noteObj.id);
+        if (idx !== -1) state.notes[idx] = noteObj;
+      } else {
+        state.notes.push(noteObj);
+      }
+
+      saveLocalNotes(state.notes);
+      renderAll();
+
+      if (cloudEnabled) {
+        try {
+          await upsertCloudNote(noteObj);
+          showToast(isUpdate ? "Catatan diperbarui di Firestore." : `Catatan tersimpan ke Firestore (${formatReadableDate(noteObj.date)}).`);
+        } catch (err) {
+          console.error("Gagal simpan ke Firestore:", err);
+          showToast(`Tersimpan lokal, gagal ke Firestore: ${err.message}`, "danger");
+        }
+      } else {
+        showToast(isUpdate ? "Catatan diperbarui." : `Catatan disimpan pada ${formatReadableDate(noteObj.date)}.`);
+      }
+    }
+
+    dom.inlineNoteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = dom.inlineTitleInput.value.trim();
+      if (!title) {
+        showToast("Judul catatan wajib diisi.", "danger");
+        dom.inlineTitleInput.focus();
+        return;
+      }
+
+      const category = dom.inlineCategorySelect.value || "Lainnya";
+      const time = dom.inlineTimeInput.value || "";
+      const content = dom.inlineContentTextarea.value.trim();
+      const editingId = dom.inlineEditingId.value;
+
+      if (editingId) {
+        const existing = state.notes.find((n) => n.id === editingId);
+        const updated = {
+          ...(existing || { id: editingId, createdAt: Date.now() }),
           date: state.selectedDate,
           title,
           category,
           time,
           content,
-          createdAt: Date.now()
+          updatedAt: Date.now()
         };
+        resetInlineForm();
+        await persistNoteRecord(updated, true);
+        return;
+      }
 
-        state.notes.push(created);
-        if (saveNotes(state.notes)) {
-          resetInlineForm();
-          renderAll();
-          showToast(`Catatan disimpan pada ${formatReadableDate(created.date)}.`);
-        }
-      });
+      const created = {
+        id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        date: state.selectedDate,
+        title,
+        category,
+        time,
+        content,
+        createdAt: Date.now()
+      };
 
-      dom.modalNoteForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const dateVal = dom.modalDateInput.value;
-        const titleVal = dom.modalTitleInput.value.trim();
+      resetInlineForm();
+      await persistNoteRecord(created, false);
+    });
 
-        if (!dateVal || !titleVal) {
-          showToast('Tanggal dan judul catatan wajib diisi.', 'danger');
-          return;
-        }
+    dom.modalNoteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const dateVal = dom.modalDateInput.value;
+      const titleVal = dom.modalTitleInput.value.trim();
 
-        const categoryVal = dom.modalCategorySelect.value || 'Lainnya';
-        const timeVal = dom.modalTimeInput.value || '';
-        const contentVal = dom.modalContentTextarea.value.trim();
-        const editingId = dom.modalEditingId.value;
+      if (!dateVal || !titleVal) {
+        showToast("Tanggal dan judul catatan wajib diisi.", "danger");
+        return;
+      }
 
-        if (editingId) {
-          const idx = state.notes.findIndex((n) => n.id === editingId);
-          if (idx !== -1) {
-            state.notes[idx] = {
-              ...state.notes[idx],
-              date: dateVal,
-              title: titleVal,
-              category: categoryVal,
-              time: timeVal,
-              content: contentVal,
-              updatedAt: Date.now()
-            };
-            if (saveNotes(state.notes)) {
-              state.selectedDate = dateVal;
-              const dt = parseDateKey(dateVal);
-              state.viewYear = dt.getFullYear();
-              state.viewMonth = dt.getMonth();
-              closeNoteModal();
-              renderAll();
-              showToast('Catatan berhasil diperbarui.');
-            }
-          }
-          return;
-        }
+      const categoryVal = dom.modalCategorySelect.value || "Lainnya";
+      const timeVal = dom.modalTimeInput.value || "";
+      const contentVal = dom.modalContentTextarea.value.trim();
+      const editingId = dom.modalEditingId.value;
 
-        const newNote = {
-          id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      state.selectedDate = dateVal;
+      const dt = parseDateKey(dateVal);
+      state.viewYear = dt.getFullYear();
+      state.viewMonth = dt.getMonth();
+
+      if (editingId) {
+        const existing = state.notes.find((n) => n.id === editingId);
+        const updated = {
+          ...(existing || { id: editingId, createdAt: Date.now() }),
           date: dateVal,
           title: titleVal,
           category: categoryVal,
           time: timeVal,
           content: contentVal,
-          createdAt: Date.now()
+          updatedAt: Date.now()
         };
-
-        state.notes.push(newNote);
-        if (saveNotes(state.notes)) {
-          state.selectedDate = dateVal;
-          const dt = parseDateKey(dateVal);
-          state.viewYear = dt.getFullYear();
-          state.viewMonth = dt.getMonth();
-          closeNoteModal();
-          renderAll();
-          showToast(`Catatan ditambahkan ke ${formatReadableDate(dateVal)}.`);
-        }
-      });
-
-      /* =====================================================================
-         KONFIGURASI & TES KIRIM TELEGRAM BOT
-         ===================================================================== */
-      function getTgConfig() {
-        return {
-          token: (localStorage.getItem(TG_TOKEN_KEY) || '').trim(),
-          chatId: (localStorage.getItem(TG_CHAT_KEY) || '').trim()
-        };
+        closeNoteModal();
+        await persistNoteRecord(updated, true);
+        return;
       }
 
-      function openTgModal() {
-        const cfg = getTgConfig();
-        dom.tgTokenInput.value = cfg.token;
-        dom.tgChatIdInput.value = cfg.chatId;
-        dom.tgModalBackdrop.classList.remove('hidden');
-        setTimeout(() => dom.tgTokenInput.focus(), 40);
+      const newNote = {
+        id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        date: dateVal,
+        title: titleVal,
+        category: categoryVal,
+        time: timeVal,
+        content: contentVal,
+        createdAt: Date.now()
+      };
+
+      closeNoteModal();
+      await persistNoteRecord(newNote, false);
+    });
+
+    /* =====================================================================
+       KONFIGURASI & TES KIRIM TELEGRAM BOT
+       ===================================================================== */
+    function getTgConfig() {
+      return {
+        token: (localStorage.getItem(TG_TOKEN_KEY) || "").trim(),
+        chatId: (localStorage.getItem(TG_CHAT_KEY) || "").trim()
+      };
+    }
+
+    function openTgModal() {
+      const cfg = getTgConfig();
+      dom.tgTokenInput.value = cfg.token;
+      dom.tgChatIdInput.value = cfg.chatId;
+      dom.tgModalBackdrop.classList.remove("hidden");
+      setTimeout(() => dom.tgTokenInput.focus(), 40);
+    }
+
+    function closeTgModal() {
+      dom.tgModalBackdrop.classList.add("hidden");
+    }
+
+    dom.tgConfigBtn?.addEventListener("click", openTgModal);
+    dom.closeTgModal?.addEventListener("click", closeTgModal);
+    dom.cancelTgModal?.addEventListener("click", closeTgModal);
+
+    dom.tgModalBackdrop?.addEventListener("click", (e) => {
+      if (e.target === dom.tgModalBackdrop) closeTgModal();
+    });
+
+    dom.tgConfigForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      localStorage.setItem(TG_TOKEN_KEY, dom.tgTokenInput.value.trim());
+      localStorage.setItem(TG_CHAT_KEY, dom.tgChatIdInput.value.trim());
+      closeTgModal();
+      showToast("Konfigurasi Telegram tersimpan di browser.");
+    });
+
+    dom.testTelegramBtn?.addEventListener("click", async () => {
+      const { token, chatId } = getTgConfig();
+      if (!token || !chatId) {
+        openTgModal();
+        showToast("Isi Bot Token dan Chat ID terlebih dahulu.", "danger");
+        return;
       }
 
-      function closeTgModal() {
-        dom.tgModalBackdrop.classList.add('hidden');
-      }
+      const activeDate = state.selectedDate || getTodayKey();
+      const dayNotes = sortDayNotes(state.notes.filter((n) => n.date === activeDate));
+      const dayCount = dayNotes.length;
 
-      dom.tgConfigBtn?.addEventListener('click', openTgModal);
-      dom.closeTgModal?.addEventListener('click', closeTgModal);
-      dom.cancelTgModal?.addEventListener('click', closeTgModal);
+      const lines = [
+        "✅ *CHRONOS Test Notifikasi*",
+        `📅 Tanggal dipilih: *${activeDate}* (${formatReadableDate(activeDate)})`,
+        `📝 Jumlah catatan: *${dayCount}*`
+      ];
 
-      dom.tgModalBackdrop?.addEventListener('click', (e) => {
-        if (e.target === dom.tgModalBackdrop) closeTgModal();
-      });
-
-      dom.tgConfigForm?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        localStorage.setItem(TG_TOKEN_KEY, dom.tgTokenInput.value.trim());
-        localStorage.setItem(TG_CHAT_KEY, dom.tgChatIdInput.value.trim());
-        closeTgModal();
-        showToast('Konfigurasi Telegram tersimpan di browser.');
-      });
-
-      dom.testTelegramBtn?.addEventListener('click', async () => {
-        const { token, chatId } = getTgConfig();
-        if (!token || !chatId) {
-          openTgModal();
-          showToast('Isi Bot Token dan Chat ID terlebih dahulu.', 'danger');
-          return;
-        }
-
-        const activeDate = state.selectedDate || getTodayKey();
-        const dayNotes = sortDayNotes(state.notes.filter((n) => n.date === activeDate));
-        const dayCount = dayNotes.length;
-
-        const lines = [
-          '✅ *CHRONOS Test Notifikasi*',
-          `📅 Tanggal dipilih: *${activeDate}* (${formatReadableDate(activeDate)})`,
-          `📝 Jumlah catatan: *${dayCount}*`
-        ];
-
-        if (dayCount > 0) {
-          lines.push('', '*Daftar Catatan:*');
-          dayNotes.slice(0, 5).forEach((item, index) => {
-            const jam = item.time ? ` (${item.time})` : '';
-            lines.push(`${index + 1}. [${item.category || 'Lainnya'}] ${item.title}${jam}`);
-          });
-        }
-
-        const text = lines.join('\n');
-
-        try {
-          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text,
-              parse_mode: 'Markdown'
-            })
-          });
-          const data = await res.json();
-          if (!res.ok || !data.ok) {
-            throw new Error(data.description || 'Gagal mengirim pesan ke Telegram.');
-          }
-          showToast('Pesan tes berhasil dikirim ke Telegram.');
-        } catch (err) {
-          showToast(`Error Telegram: ${err.message}`, 'danger');
-        }
-      });
-
-      /* =====================================================================
-         EKSPOR & IMPOR JSON
-         ===================================================================== */
-      dom.exportJsonBtn.addEventListener('click', () => {
-        try {
-          const payload = {
-            app: 'CHRONOS Kalender Catatan',
-            exportedAt: new Date().toISOString(),
-            notes: state.notes
-          };
-          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `chronos-catatan-${getTodayKey()}.json`;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          URL.revokeObjectURL(url);
-          showToast('File JSON berhasil diunduh.');
-        } catch (err) {
-          console.error('Gagal mengekspor JSON:', err);
-          showToast('Gagal mengunduh file JSON.', 'danger');
-        }
-      });
-
-      dom.importJsonFile.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const parsed = JSON.parse(String(reader.result || ''));
-            const incoming = Array.isArray(parsed)
-              ? parsed
-              : Array.isArray(parsed.notes)
-                ? parsed.notes
-                : null;
-
-            if (!incoming) {
-              showToast('Format file JSON tidak dikenali.', 'danger');
-              return;
-            }
-
-            const existingIds = new Set(state.notes.map((n) => n.id));
-            let addedCount = 0;
-
-            for (const item of incoming) {
-              if (!item || typeof item.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
-              const title = String(item.title || '').trim();
-              if (!title) continue;
-
-              let candidateId = typeof item.id === 'string' && item.id
-                ? item.id
-                : `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
-              if (existingIds.has(candidateId)) {
-                candidateId = `${candidateId}_imp_${Math.random().toString(36).slice(2, 5)}`;
-              }
-              existingIds.add(candidateId);
-
-              state.notes.push({
-                id: candidateId,
-                date: item.date,
-                title,
-                category: CATEGORIES.includes(item.category) ? item.category : 'Lainnya',
-                time: typeof item.time === 'string' ? item.time : '',
-                content: typeof item.content === 'string' ? item.content : '',
-                createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now()
-              });
-              addedCount += 1;
-            }
-
-            if (saveNotes(state.notes)) {
-              renderAll();
-              showToast(`${addedCount} catatan berhasil diimpor.`);
-            }
-          } catch (err) {
-            console.error('Gagal mengimpor JSON:', err);
-            showToast('File JSON tidak valid atau rusak.', 'danger');
-          } finally {
-            e.target.value = '';
-          }
-        };
-        reader.readAsText(file);
-      });
-
-      /* =====================================================================
-         EVENT LISTENERS UI
-         ===================================================================== */
-      dom.mobileMenuBtn.addEventListener('click', openMobileSidebar);
-      dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
-
-      dom.brandHomeLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        switchView('calendar');
-      });
-
-      dom.navItems.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          switchView(btn.dataset.view);
-          renderAll();
+      if (dayCount > 0) {
+        lines.push("", "*Daftar Catatan:*");
+        dayNotes.slice(0, 5).forEach((item, index) => {
+          const jam = item.time ? ` (${item.time})` : "";
+          lines.push(`${index + 1}. [${item.category || "Lainnya"}] ${item.title}${jam}`);
         });
-      });
+      }
 
-      document.querySelectorAll('[data-back-to-calendar="true"]').forEach((btn) => {
-        btn.addEventListener('click', () => switchView('calendar'));
-      });
+      const text = lines.join("\n");
 
-      dom.prevMonthBtn.addEventListener('click', () => shiftMonth(-1));
-      dom.nextMonthBtn.addEventListener('click', () => shiftMonth(1));
-      dom.todayNavBtn.addEventListener('click', jumpToToday);
-      dom.quickTodayBtn.addEventListener('click', jumpToToday);
-      dom.sidebarJumpToday.addEventListener('click', jumpToToday);
-
-      dom.topbarNewNoteBtn.addEventListener('click', () => openCreateModal(state.selectedDate));
-      dom.openModalBtn.addEventListener('click', () => openCreateModal(state.selectedDate));
-      dom.sidebarNewNoteBtn.addEventListener('click', () => {
-        switchView('calendar');
-        state.inlineFormCollapsed = false;
-        resetInlineForm();
-        renderAll();
-        dom.inlineTitleInput.focus();
-      });
-
-      dom.toggleInlineFormBtn.addEventListener('click', () => {
-        if (dom.inlineEditingId.value) {
-          resetInlineForm();
-          return;
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text,
+            parse_mode: "Markdown"
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.description || "Gagal mengirim pesan ke Telegram.");
         }
-        state.inlineFormCollapsed = !state.inlineFormCollapsed;
-        syncInlineFormState();
-        if (!state.inlineFormCollapsed) {
-          dom.inlineTitleInput.focus();
+        showToast("Pesan tes berhasil dikirim ke Telegram.");
+      } catch (err) {
+        showToast(`Error Telegram: ${err.message}`, "danger");
+      }
+    });
+
+    /* =====================================================================
+       EKSPOR & IMPOR JSON
+       ===================================================================== */
+    dom.exportJsonBtn.addEventListener("click", () => {
+      try {
+        const payload = {
+          app: "CHRONOS Kalender Catatan",
+          exportedAt: new Date().toISOString(),
+          notes: state.notes
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `chronos-catatan-${getTodayKey()}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast("File JSON berhasil diunduh.");
+      } catch (err) {
+        console.error("Gagal mengekspor JSON:", err);
+        showToast("Gagal mengunduh file JSON.", "danger");
+      }
+    });
+
+    dom.importJsonFile.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          const incoming = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray(parsed.notes)
+              ? parsed.notes
+              : null;
+
+          if (!incoming) {
+            showToast("Format file JSON tidak dikenali.", "danger");
+            return;
+          }
+
+          const existingIds = new Set(state.notes.map((n) => n.id));
+          const importedNotes = [];
+
+          for (const item of incoming) {
+            if (!item || typeof item.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+            const title = String(item.title || "").trim();
+            if (!title) continue;
+
+            let candidateId = typeof item.id === "string" && item.id
+              ? item.id
+              : `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+            if (existingIds.has(candidateId)) {
+              candidateId = `${candidateId}_imp_${Math.random().toString(36).slice(2, 5)}`;
+            }
+            existingIds.add(candidateId);
+
+            const noteObj = {
+              id: candidateId,
+              date: item.date,
+              title,
+              category: CATEGORIES.includes(item.category) ? item.category : "Lainnya",
+              time: typeof item.time === "string" ? item.time : "",
+              content: typeof item.content === "string" ? item.content : "",
+              createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now()
+            };
+
+            state.notes.push(noteObj);
+            importedNotes.push(noteObj);
+          }
+
+          saveLocalNotes(state.notes);
+          renderAll();
+
+          if (cloudEnabled && importedNotes.length > 0) {
+            await Promise.allSettled(importedNotes.map((n) => upsertCloudNote(n)));
+          }
+
+          showToast(`${importedNotes.length} catatan berhasil diimpor.`);
+        } catch (err) {
+          console.error("Gagal mengimpor JSON:", err);
+          showToast("File JSON tidak valid atau rusak.", "danger");
+        } finally {
+          e.target.value = "";
         }
-      });
+      };
+      reader.readAsText(file);
+    });
 
-      dom.cancelInlineEditBtn.addEventListener('click', () => {
-        resetInlineForm();
-        showToast('Mode edit dibatalkan.');
-      });
+    /* =====================================================================
+       EVENT LISTENERS UI
+       ===================================================================== */
+    dom.mobileMenuBtn.addEventListener("click", openMobileSidebar);
+    dom.sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+    dom.refreshCloudBtn?.addEventListener("click", () => syncFromCloud(true));
 
-      dom.resetInlineFormBtn.addEventListener('click', resetInlineForm);
+    dom.brandHomeLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      switchView("calendar");
+    });
 
-      dom.closeModalBtn.addEventListener('click', closeNoteModal);
-      dom.cancelModalBtn.addEventListener('click', closeNoteModal);
-      dom.noteModalBackdrop.addEventListener('click', (e) => {
-        if (e.target === dom.noteModalBackdrop) closeNoteModal();
-      });
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          if (!dom.noteModalBackdrop.classList.contains('hidden')) closeNoteModal();
-          if (!dom.tgModalBackdrop.classList.contains('hidden')) closeTgModal();
-        }
-      });
-
-      dom.searchNotesInput.addEventListener('input', (e) => {
-        state.searchQuery = e.target.value || '';
-        dom.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+    dom.navItems.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchView(btn.dataset.view);
         renderAll();
       });
+    });
 
-      dom.clearSearchBtn.addEventListener('click', () => {
-        state.searchQuery = '';
-        dom.searchNotesInput.value = '';
-        dom.clearSearchBtn.classList.add('hidden');
-        renderAll();
-      });
+    document.querySelectorAll('[data-back-to-calendar="true"]').forEach((btn) => {
+      btn.addEventListener("click", () => switchView("calendar"));
+    });
 
-      dom.categoryFilterSelect.addEventListener('change', (e) => {
-        state.categoryFilter = e.target.value;
-        renderAll();
-      });
+    dom.prevMonthBtn.addEventListener("click", () => shiftMonth(-1));
+    dom.nextMonthBtn.addEventListener("click", () => shiftMonth(1));
+    dom.todayNavBtn.addEventListener("click", jumpToToday);
+    dom.quickTodayBtn.addEventListener("click", jumpToToday);
+    dom.sidebarJumpToday.addEventListener("click", jumpToToday);
 
-      /* =====================================================================
-         INISIALISASI AWAL
-         ===================================================================== */
-      updateDualClocks();
-      setInterval(updateDualClocks, 15000);
+    dom.topbarNewNoteBtn.addEventListener("click", () => openCreateModal(state.selectedDate));
+    dom.openModalBtn.addEventListener("click", () => openCreateModal(state.selectedDate));
+    dom.sidebarNewNoteBtn.addEventListener("click", () => {
+      switchView("calendar");
+      state.inlineFormCollapsed = false;
+      resetInlineForm();
       renderAll();
-    })();
+      dom.inlineTitleInput.focus();
+    });
+
+    dom.toggleInlineFormBtn.addEventListener("click", () => {
+      if (dom.inlineEditingId.value) {
+        resetInlineForm();
+        return;
+      }
+      state.inlineFormCollapsed = !state.inlineFormCollapsed;
+      syncInlineFormState();
+      if (!state.inlineFormCollapsed) {
+        dom.inlineTitleInput.focus();
+      }
+    });
+
+    dom.cancelInlineEditBtn.addEventListener("click", () => {
+      resetInlineForm();
+      showToast("Mode edit dibatalkan.");
+    });
+
+    dom.resetInlineFormBtn.addEventListener("click", resetInlineForm);
+
+    dom.closeModalBtn.addEventListener("click", closeNoteModal);
+    dom.cancelModalBtn.addEventListener("click", closeNoteModal);
+    dom.noteModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === dom.noteModalBackdrop) closeNoteModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!dom.noteModalBackdrop.classList.contains("hidden")) closeNoteModal();
+        if (!dom.tgModalBackdrop.classList.contains("hidden")) closeTgModal();
+      }
+    });
+
+    dom.searchNotesInput.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value || "";
+      dom.clearSearchBtn.classList.toggle("hidden", !state.searchQuery);
+      renderAll();
+    });
+
+    dom.clearSearchBtn.addEventListener("click", () => {
+      state.searchQuery = "";
+      dom.searchNotesInput.value = "";
+      dom.clearSearchBtn.classList.add("hidden");
+      renderAll();
+    });
+
+    dom.categoryFilterSelect.addEventListener("change", (e) => {
+      state.categoryFilter = e.target.value;
+      renderAll();
+    });
+
+    /* =====================================================================
+       INISIALISASI AWAL
+       ===================================================================== */
+    updateDualClocks();
+    setInterval(updateDualClocks, 15000);
+    renderAll();
+    if (cloudEnabled) {
+      syncFromCloud(false);
+    }
   </script>
 </body>
 </html>
